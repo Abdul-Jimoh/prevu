@@ -59,8 +59,9 @@ async function rpc(method, params, attempt = 0) {
   }
   if (body.error) {
     const msg = body.error.message ?? "";
-    if (/range|too many|response size|limit exceeded|query returned more/i.test(msg) && !/request limit/i.test(msg)) throw new RangeTooBig(msg);
-    if (/request limit|rate|busy|timeout|internal/i.test(msg) && attempt < 6) {
+    const transient = /request limit|rate limit|busy|timeout|internal|node error|broker/i.test(msg);
+    if (!transient && /range|too many|response size|limit exceeded|query returned more/i.test(msg)) throw new RangeTooBig(msg);
+    if (transient && attempt < 8) {
       await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
       return rpc(method, params, attempt + 1);
     }

@@ -4,7 +4,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "capture": "node scripts/capture-feed-rounds.mjs && node scripts/capture-hl-candles.mjs && node scripts/capture-dex-swaps.mjs --pools data/raw/pools/pools.v1.json && node scripts/capture-dex-swaps.mjs --exclude data/raw/pools/pools.v1.json --out data/raw/swaps-b",
+    "capture": "node scripts/capture-feed-rounds.mjs && node scripts/capture-hl-candles.mjs && node scripts/capture-dex-swaps.mjs --pools data/raw/pools/pools.v1.json && node scripts/capture-dex-swaps.mjs --pools data/raw/pools/pools.v2.json --exclude data/raw/pools/pools.v1.json --out data/raw/swaps-b && node scripts/capture-dex-swaps.mjs --exclude data/raw/pools/pools.v1.json,data/raw/pools/pools.v2.json --out data/raw/swaps-c",
     "backtest": "pnpm --filter @prevu/estimator backtest",
     "test": "pnpm -r test"
   },
