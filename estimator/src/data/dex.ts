@@ -7,6 +7,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { DERIVED, RAW, SYMBOLS, TOKENS, type Symbol } from "./paths.js";
 import { blockTime } from "./time.js";
@@ -88,12 +89,14 @@ function chunkFiles(): string[] {
 
 /**
  * All priced trades per stock, ordered by time. The first call parses every raw chunk (about a minute) and caches
- * the result in data/derived/dex/trades-<key>/, keyed by the list of chunk files and sizes; later calls read the cache.
+ * the result in data/derived/dex/trades-<key>/, keyed by the chunk files and sizes, the pool lists and this file's
+ * source; later calls read the cache.
  */
 export function loadDexTrades(): Record<Symbol, Series<DexTrade>> {
   const files = chunkFiles();
   const key = createHash("sha256").update(files.map((f) => `${f.slice(RAW.length)}:${statSync(f).size}`).join("\n"))
-    .update(readFileSync(join(RAW, "pools/pool-tokens.json"))).digest("hex").slice(0, 16);
+    .update(readFileSync(join(RAW, "pools/pool-tokens.json"))).update(readFileSync(join(RAW, "pools/pools.json")))
+    .update(readFileSync(fileURLToPath(import.meta.url))).digest("hex").slice(0, 16);
   // One file per stock: a single JSON string for every trade could exceed V8's maximum string length.
   const dir = join(DERIVED, "dex", `trades-${key}`);
   let bySymbol: Record<string, DexTrade[]>;

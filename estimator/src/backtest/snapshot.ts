@@ -23,7 +23,7 @@ export class Sources {
 
 /**
  * The sources as they stood at `asOf`. Every accessor returns only data timestamped strictly before asOf
- * (candles by their close time), so an estimator cannot see the future. test/snapshot.test.ts checks this.
+ * (candles by their close time), so an estimator cannot see the future. test/snapshot.test.ts and test/harness.test.ts check this.
  */
 export class Snapshot {
   constructor(private readonly src: Sources, readonly asOf: number) {}

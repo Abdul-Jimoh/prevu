@@ -97,6 +97,12 @@ const quantile = (xs: number[], p: number) => {
   return s[Math.min(s.length - 1, Math.floor(p * s.length))]!;
 };
 
+const median = (xs: number[]) => {
+  if (!xs.length) return NaN;
+  const s = [...xs].sort((a, b) => a - b), m = s.length >> 1;
+  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
+};
+
 export function summarize(results: Result[], baseline = "friday-close"): Summary[] {
   const groups = new Map<string, Result[]>();
   for (const r of results) {
@@ -117,7 +123,7 @@ export function summarize(results: Result[], baseline = "friday-close"): Summary
       cases: rs.length,
       missing: rs.length - got.length,
       meanAbsBps: abs.reduce((a, b) => a + b, 0) / (abs.length || NaN),
-      medianAbsBps: quantile(abs, 0.5),
+      medianAbsBps: median(abs),
       p90AbsBps: quantile(abs, 0.9),
       maxAbsBps: abs.length ? Math.max(...abs) : NaN,
       coverage: banded.length ? banded.filter((r) => r.target >= r.estimate!.lower && r.target <= r.estimate!.upper).length / banded.length : null,
