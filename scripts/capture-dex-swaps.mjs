@@ -3,7 +3,7 @@
 // snapshot is what makes the backtest reproducible. Output: data/raw/swaps/<fromBlock>.jsonl.gz, one per chunk;
 // the first line of each file is a header with the block range, its timestamps and the RPC used.
 // A log is identified by (block, logIndex); re-fetch it with eth_getLogs on that block to verify any row.
-// Usage: node scripts/capture-dex-swaps.mjs [--from <block>] [--to <block>] [--pools <file>] [--exclude <file>] [--out <dir>]
+// Usage: node scripts/capture-dex-swaps.mjs [--from <block>] [--to <block>] [--pools <file>] [--exclude <file,...>] [--out <dir>]
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
@@ -29,7 +29,7 @@ const ADDR_TOPICS = [T.v3Swap, T.aeroV2Swap, T.uniV2Swap, T.algebraSwap, T.v2Syn
 
 // --exclude <pools file> skips pools already captured under another --out directory.
 const readPools = (f) => { const j = JSON.parse(readFileSync(f, "utf8")); return (Array.isArray(j) ? j : j.pools).map((p) => p.pool.toLowerCase()); };
-const excluded = new Set(args.exclude ? readPools(args.exclude) : []);
+const excluded = new Set(args.exclude ? args.exclude.split(",").flatMap(readPools) : []); // comma-separated files
 const pools = readPools(args.pools ?? "data/raw/pools/pools.json").filter((p) => !excluded.has(p));
 // Recorded in every chunk header so a reader can tell "no swaps" from "pool not queried".
 const poolsHash = createHash("sha256").update([...pools].sort().join("\n")).digest("hex").slice(0, 16);
@@ -109,6 +109,7 @@ mkdirSync(OUT, { recursive: true });
 const head = parseInt(await rpc("eth_blockNumber", []), 16);
 const state = existsSync(STATE) ? JSON.parse(readFileSync(STATE, "utf8")) : {};
 let from = Number(args.from ?? state.next ?? head - 8_940_000);
+const backfill = state.next !== undefined && from < state.next;
 const to = Number(args.to ?? head);
 console.error(`pools: ${addrPools.length} by address in ${groups.length} groups, ${v4Ids.length} v4 ids; blocks ${from}..${to}`);
 
@@ -130,8 +131,8 @@ while (from <= to) {
   writeFileSync(`${OUT}/${String(from).padStart(9, "0")}.jsonl.gz`, gzipSync(body));
   from = end + 1;
   span = Math.max(500, Math.min(MAX_SPAN, Math.round(span * Math.min(2, Math.max(0.5, TARGET_LOGS / Math.max(rows.length, 1))))));
-  // An explicit --from is a backfill outside the resumable range; leave the resume point alone.
-  if (args.from === undefined) writeFileSync(STATE, JSON.stringify({ next: from, span, updatedAt: header.capturedAt, poolsHash }));
+  // A backfill behind an existing resume point must not move it.
+  if (!backfill) writeFileSync(STATE, JSON.stringify({ next: from, span, updatedAt: header.capturedAt, poolsHash }));
   console.log(`${header.fromBlock}-${end} ${new Date(ts0 * 1000).toISOString().slice(0, 16)} ${rows.length} logs, next span ${span}`);
 }
 console.log("done");

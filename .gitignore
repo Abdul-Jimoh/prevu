@@ -12,3 +12,7 @@ broadcast/
 *.md
 !README.md
 !AGENTS.md
+
+# Raw and derived data: published as a GitHub release asset, pinned by data/MANIFEST.sha256
+data/raw/
+data/derived/

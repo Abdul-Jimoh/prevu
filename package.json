@@ -1,0 +1,12 @@
+{
+  "name": "prevu",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "capture": "node scripts/capture-feed-rounds.mjs && node scripts/capture-hl-candles.mjs && node scripts/capture-dex-swaps.mjs --pools data/raw/pools/pools.v1.json && node scripts/capture-dex-swaps.mjs --exclude data/raw/pools/pools.v1.json --out data/raw/swaps-b",
+    "backtest": "pnpm --filter @prevu/estimator backtest",
+    "test": "pnpm -r test"
+  },
+  "packageManager": "pnpm@10.34.5"
+}

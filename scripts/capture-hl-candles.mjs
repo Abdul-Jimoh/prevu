@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 const API = "https://api.hyperliquid.xyz/info";
 const OUT = "data/raw/hl";
 const COINS = ["AAPL", "AMZN", "GOOGL", "META", "MSFT", "MSTR", "NVDA", "SNDK", "SPCX", "TSLA", "ANT", "CRCL", "INTC"]
-  .map((s) => `xyz:${s}`).concat(["BTC"]);
+  .map((s) => `xyz:${s}`).concat(["BTC", "ETH"]); // BTC and ETH convert cbBTC- and WETH-quoted pool prices to USD
 const INTERVALS = { "1h": 3_600_000, "15m": 900_000, "5m": 300_000, "1m": 60_000 };
 
 async function candles(coin, interval, startTime, endTime) {

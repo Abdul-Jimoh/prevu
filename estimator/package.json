@@ -1,0 +1,20 @@
+{
+  "name": "@prevu/estimator",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "backtest": "tsx src/backtest/run.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "viem": "^2.58.4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.1"
+  }
+}
