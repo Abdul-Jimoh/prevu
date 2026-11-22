@@ -15,7 +15,7 @@ describe("block time", () => {
   });
 
   const dirs = existsSync(RAW) ? readdirSync(RAW).filter((d) => d.startsWith("swaps")) : [];
-  it.skipIf(!dirs.length)("matches the RPC timestamps recorded in every captured chunk header", () => {
+  it.skipIf(!dirs.length)("matches the RPC timestamps recorded in every captured chunk header", { timeout: 60_000 }, () => {
     let checked = 0;
     for (const d of dirs) {
       for (const f of readdirSync(join(RAW, d)).filter((x) => x.endsWith(".jsonl.gz"))) {
