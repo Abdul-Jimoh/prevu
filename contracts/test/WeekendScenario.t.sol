@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.28;
+
+import {BaseTest} from "./Base.t.sol";
+import {PrevuAggregator} from "../src/PrevuAggregator.sol";
+import {DemoLendingVault} from "../src/demo/DemoLendingVault.sol";
+import {TestToken} from "../src/demo/TestToken.sol";
+
+/// The demo's story, on the real MSTR weekend of 2026-11-13..15 (numbers from estimator/results/backtest.json):
+/// the official feed held 109.50 all weekend; it reopened at 103.62 (-5.4%). On Saturday 20:00 ET (24 h before the
+/// reopen) Prevu estimated 102.45 with a lower band of 99.16.
+contract WeekendScenarioTest is BaseTest {
+    TestToken usdc;
+    DemoLendingVault frozenVault; // official feed, staleness bound loose enough to keep lending all weekend
+    DemoLendingVault prevuVault; // Prevu lower band
+    address alice = makeAddr("alice");
+    address bob = makeAddr("bob");
+    address keeper = makeAddr("keeper");
+
+    uint256 constant LTV = 7_000;
+    uint256 constant LIQ = 7_500;
+
+    function setUp() public override {
+        super.setUp();
+        usdc = new TestToken("Prevu test USDC", "tUSDC", 6, owner);
+        PrevuAggregator lower = new PrevuAggregator(oracle, address(stock), PrevuAggregator.Kind.Lower, 2 hours);
+        frozenVault = new DemoLendingVault(stock, usdc, feed, LTV, LIQ, 90 hours);
+        prevuVault = new DemoLendingVault(stock, usdc, lower, LTV, LIQ, 2 hours);
+        vm.startPrank(owner);
+        usdc.mint(address(frozenVault), 1_000_000e6);
+        usdc.mint(address(prevuVault), 1_000_000e6);
+        stock.mint(alice, 100e8);
+        stock.mint(bob, 100e8);
+        usdc.mint(keeper, 1_000_000e6);
+        vm.stopPrank();
+    }
+
+    function _maxBorrow(DemoLendingVault v, address who) internal returns (uint256 limit) {
+        vm.startPrank(who);
+        stock.approve(address(v), 100e8);
+        v.deposit(100e8);
+        limit = v.borrowLimit(who);
+        v.borrow(limit);
+        vm.stopPrank();
+    }
+
+    function test_frozenFeedOverLendsPrevuDoesNot() public {
+        // Saturday 20:00 ET: Prevu has published; the official feed still says 109.50.
+        uint64 sat = CLOSE + 24 hours;
+        vm.warp(sat);
+        _publish(102_45078820, 99_15722937, 105_85374430, sat);
+
+        uint256 frozenLoan = _maxBorrow(frozenVault, alice); // 100 × 109.50 × 70%
+        uint256 prevuLoan = _maxBorrow(prevuVault, bob); // 100 × 99.16 × 70%
+        assertEq(frozenLoan, 7_665e6);
+        assertEq(prevuLoan, 6_941_006_055); // 6,941.006055 USDC
+        emit log_named_decimal_uint("frozen-feed loan (USDC)", frozenLoan, 6);
+        emit log_named_decimal_uint("Prevu loan (USDC)", prevuLoan, 6);
+
+        // Sunday 20:00 ET: the official feed reopens at 103.62.
+        vm.warp(REOPEN + 1);
+        _replay(REOPEN_PRICE, REOPEN);
+
+        // The frozen-feed loan is now above the liquidation LTV (7665 / 10362 = 74.0% < 75%: still healthy, but)
+        // it is above the 70% the lender intended, i.e. it lent against value that had already gone.
+        uint256 aliceValue = frozenVault.valueOf(100e8, REOPEN_PRICE);
+        assertGt(frozenLoan * 10_000, aliceValue * LTV);
+        // The Prevu loan stays inside the intended LTV at the reopen price.
+        assertLe(prevuLoan * 10_000, prevuVault.valueOf(100e8, REOPEN_PRICE) * LTV);
+    }
+
+    /// The other choice lenders have today: a tight staleness bound halts the vault for the whole weekend.
+    function test_tightBoundHaltsAllWeekend() public {
+        DemoLendingVault strict = new DemoLendingVault(stock, usdc, feed, LTV, LIQ, 2 hours);
+        vm.warp(CLOSE + 24 hours);
+        vm.startPrank(alice);
+        stock.approve(address(strict), 1e8);
+        strict.deposit(1e8);
+        vm.expectRevert(abi.encodeWithSelector(DemoLendingVault.StalePrice.selector, CLOSE - 3 hours));
+        strict.borrow(1e6);
+        vm.stopPrank();
+    }
+
+    /// Fuzz: a borrow never leaves debt above maxLtv of the collateral at the price the vault read.
+    function testFuzz_borrowNeverExceedsLtv(uint256 collateralAmt, uint256 borrowAmt, int256 p) public {
+        collateralAmt = bound(collateralAmt, 1, 1e8 * 1e6);
+        p = int256(bound(uint256(p), 1, 1e8 * 1e8));
+        vm.warp(CLOSE - 1 hours);
+        _replay(p, CLOSE - 1 hours);
+        vm.prank(owner);
+        stock.mint(alice, collateralAmt);
+        vm.startPrank(alice);
+        stock.approve(address(frozenVault), collateralAmt);
+        frozenVault.deposit(collateralAmt);
+        borrowAmt = bound(borrowAmt, 0, 1_000_000e6);
+        try frozenVault.borrow(borrowAmt) {
+            assertLe(frozenVault.debtOf(alice) * 10_000, frozenVault.valueOf(collateralAmt, p) * LTV);
+        } catch {}
+        vm.stopPrank();
+    }
+
+    function test_liquidationAfterDrop() public {
+        vm.warp(CLOSE - 2 hours);
+        uint256 loan = _maxBorrow(frozenVault, alice);
+        // Weekday drop to 95 (an official round): 7665 / 9500 = 80.7% > 75% → liquidatable.
+        vm.warp(CLOSE - 1 hours);
+        _replay(95e8, CLOSE - 1 hours);
+        vm.startPrank(keeper);
+        usdc.approve(address(frozenVault), loan);
+        frozenVault.liquidate(alice);
+        vm.stopPrank();
+        assertEq(frozenVault.debtOf(alice), 0);
+        // Seized: 7665 × 1.05 / 95 = 84.718... tMSTR.
+        assertApproxEqAbs(stock.balanceOf(keeper), 84_71842105, 1);
+    }
+}

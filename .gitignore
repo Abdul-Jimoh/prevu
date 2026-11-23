@@ -16,3 +16,9 @@ broadcast/
 # Raw and derived data: published as a GitHub release asset, pinned by data/MANIFEST.sha256
 data/raw/
 data/derived/
+
+# Foundry: libraries are installed by `pnpm contracts:setup` (pinned versions)
+contracts/lib/
+contracts/out/
+contracts/cache/
+contracts/deployments/31337.json
