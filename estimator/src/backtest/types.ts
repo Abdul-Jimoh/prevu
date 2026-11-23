@@ -16,9 +16,17 @@ export type Context = {
   data: Snapshot;
 };
 
+/** A past case with its known outcome, for walk-forward fitting. */
+export type TrainingCase = { ctx: Context; hoursBeforeReopen: number; target: number };
+
 export interface Estimator {
   name: string;
   description: string;
+  /**
+   * Optional walk-forward fit. Before each closed window the harness passes every case whose reopen came before
+   * that window closed, so parameters never use the outcome being predicted.
+   */
+  train?(past: TrainingCase[]): void;
   /** Returns undefined when it has no estimate; the harness counts those separately. */
   estimate(ctx: Context): Estimate | undefined;
 }

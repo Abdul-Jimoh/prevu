@@ -28,6 +28,10 @@ export class Sources {
 export class Snapshot {
   constructor(private readonly src: Sources, readonly asOf: number) {}
 
+  /** Official rounds with from <= t < asOf. */
+  feedRounds(symbol: Symbol, from: number): Round[] {
+    return this.src.feeds[symbol].between(from, this.asOf);
+  }
   /** The last official round before asOf. */
   feedLast(symbol: Symbol): Round | undefined {
     return this.src.feeds[symbol].lastBefore(this.asOf);
