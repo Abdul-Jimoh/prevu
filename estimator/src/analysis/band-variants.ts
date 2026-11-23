@@ -1,5 +1,7 @@
-// Chooses Prevu's band settings with a rule stated before looking at the results, on selection windows only, and
-// reports every variant on held-out windows too. All variants are fitted walk-forward like the shipped model.
+// Chooses Prevu's band settings with a fixed rule on selection windows only, and reports every variant on held-out
+// windows too. Disclosure: the rule was written after an earlier comparison on all windows had been seen, and the
+// pick is a near-tie (vol10+regime+asym 4.7% vs vol30+regime+asym 5.0% lower breach on the selection windows).
+// All variants are fitted walk-forward like the shipped model.
 //
 //   Selection windows: DEX-era windows (closing on/after 2026-09-11) that close before 2026-10-20.
 //   Held-out windows:  windows closing on/after 2026-10-20 — not used for the choice.

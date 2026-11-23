@@ -53,7 +53,7 @@ export type PrevuOptions = {
 };
 const REGIME_WEEKENDS = 3;
 
-/** The settings Prevu ships with. Changed only by re-running band-variants.ts's pre-stated selection rule. */
+/** The settings Prevu ships with: band-variants.ts's selection rule (a near-tie; see the disclosure there). */
 export const SHIPPED: Required<Omit<PrevuOptions, "name">> = {
   volDays: 10, regime: true, finiteSample: true, asymmetric: true, btc: false,
 };
