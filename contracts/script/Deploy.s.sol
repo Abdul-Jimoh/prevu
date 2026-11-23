@@ -11,19 +11,20 @@ import {DemoLendingVault} from "../src/demo/DemoLendingVault.sol";
 /// @notice Deploys the Base Sepolia demo: PrevuOracle, and for each stock a labelled stand-in token, a replay of its
 ///         official feed and a lower-band PrevuAggregator; plus two demo vaults on one stock, one reading the replayed
 ///         official feed and one reading Prevu. Testnet only. Writes addresses to deployments/<chainid>.json.
-/// Usage: forge script script/Deploy.s.sol --rpc-url base_sepolia --broadcast  (key from PRIVATE_KEY in .env.local)
+/// Usage: forge script script/Deploy.s.sol --rpc-url base_sepolia --broadcast --account <keystore name>
+///        (or set PRIVATE_KEY in .env.local instead of --account). PUBLISHER optionally names a separate publisher.
 contract Deploy is Script {
     string[10] internal SYMBOLS = ["AAPL", "AMZN", "GOOGL", "META", "MSFT", "MSTR", "NVDA", "SNDK", "SPCX", "TSLA"];
     string internal constant DEMO = "MSTR";
     uint256 internal constant MAX_ESTIMATE_AGE = 2 hours;
 
     function run() external {
-        uint256 key = vm.envUint("PRIVATE_KEY");
-        address me = vm.addr(key);
-        address publisher = vm.envOr("PUBLISHER", me);
         require(block.chainid != 8453, "testnet only");
-
-        vm.startBroadcast(key);
+        uint256 key = vm.envOr("PRIVATE_KEY", uint256(0));
+        if (key != 0) vm.startBroadcast(key);
+        else vm.startBroadcast(); // signer from --account / --sender
+        (, address me,) = vm.readCallers();
+        address publisher = vm.envOr("PUBLISHER", me);
         PrevuOracle oracle = new PrevuOracle(me, publisher);
         TestToken usdc = new TestToken("Prevu test USDC", "tUSDC", 6, me);
         string memory json = "deploy";
