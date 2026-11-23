@@ -82,6 +82,28 @@ describe("prevu estimator", () => {
   });
 });
 
+describe("short holiday windows", () => {
+  it("keeps the band finite after training on a 24 h holiday window (no 36 h rows)", () => {
+    const src = fake({});
+    const prevu = createPrevu();
+    const past: TrainingCase[] = [];
+    // Six past windows, one of them a 24 h holiday, each with 10 stocks' worth of 12 h and 1 h rows.
+    for (let w = 0; w < 6; w++) {
+      const close = CLOSE - (6 - w) * 7 * 86400;
+      const reopen = close + (w === 3 ? 24 : 48) * H;
+      const window = { close, reopen, kind: (w === 3 ? "holiday" : "weekend") as "holiday" | "weekend", days: [] };
+      for (let k = 0; k < 10; k++) for (const h of [12, 1]) {
+        past.push({ hoursBeforeReopen: h, target: 100 * (1 + ((k % 5) - 2) / 100),
+          ctx: { symbol: "NVDA", window, lastClose: { t: close - H, price: 100, round: 1 }, data: new Snapshot(src, reopen - h * H) } });
+      }
+    }
+    prevu.train!(past);
+    const e = prevu.estimate({ symbol: "NVDA", window: { close: CLOSE, reopen: REOPEN, kind: "weekend", days: [] }, lastClose: { t: CLOSE - H, price: 100, round: 1 }, data: new Snapshot(src, REOPEN - 1 * H) })!;
+    for (const v of [e.fair, e.lower, e.upper]) expect(Number.isFinite(v)).toBe(true);
+    expect(e.lower).toBeLessThan(e.fair);
+  });
+});
+
 describe("walk-forward training", () => {
   it("never shows an estimator the outcome of a window that hadn't reopened when the current one closed", () => {
     // Two consecutive weekends with feed rounds on each side.

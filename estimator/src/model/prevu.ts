@@ -4,18 +4,18 @@
 //   close  0 (the Friday close itself)
 //   dex    vetted Base DEX pools, bias-corrected (signals.ts)
 //   perp   trade.xyz equity perp, basis-corrected
-// BTC was tested as a signal for MSTR (src/analysis/signal-errors.ts) and missed the reopen by more than the Friday
-// close at every horizon, so it is left out (USE_BTC).
+//   btc    beta × BTC return since C (MSTR only, option `btc`; see src/analysis/band-variants.ts)
 // They are combined with inverse-variance weights, where each signal's variance is how far it missed past reopens
 // at the same horizon, in units of the stock's daily volatility. The band is the combined estimate ± q_h × scale,
 // where scale grows with signal disagreement and q_h is the 90th percentile of past normalised misses at that
-// horizon (split-conformal), times a regime multiplier when recent weekends moved more than usual. All parameters
-// are fitted walk-forward: train() only ever sees weekends that reopened before the one being estimated.
+// horizon, times a regime multiplier when recent weekends moved more than usual. q_h is an empirical quantile on the
+// same past windows the weights were fitted on (with a finite-sample rank correction), not a held-out conformal
+// split. All parameters are fitted walk-forward: train() only ever sees weekends that reopened before the one being
+// estimated. Estimates between trained horizons use the nearest horizon (in log hours).
 import { HORIZONS_H } from "../backtest/harness.js";
 import type { Context, Estimate, Estimator, TrainingCase } from "../backtest/types.js";
 import { btcReturn, dailyVol, dexSignal, perpSignal, vetPools, type PoolVet } from "./signals.js";
 
-const USE_BTC = false;
 const SIGNALS = ["close", "dex", "perp", "btc"] as const;
 type SignalName = (typeof SIGNALS)[number];
 type Features = { s: number; x: Partial<Record<SignalName, number>> };
@@ -26,6 +26,10 @@ export const COVERAGE = 0.9;
 const PRIOR_VAR: Record<SignalName, number> = { close: 1, dex: 1, perp: 1, btc: 2 };
 const PRIOR_Q = 2.5;
 const MIN_TRAIN = 20;
+/** Trained quantiles need this many past windows: a couple of same-direction weekends otherwise collapse one side. */
+const MIN_TRAIN_WINDOWS = 4;
+/** Neither side of an asymmetric band may be narrower than this share of the symmetric one. */
+const MIN_SIDE_RATIO = 0.5;
 const FALLBACK_VOL = 0.03;
 
 export type PrevuOptions = {
@@ -36,8 +40,10 @@ export type PrevuOptions = {
    * earlier ones, so a run of volatile weekends widens the next band. Never narrows below 1.
    */
   regime?: boolean;
-  /** Use the finite-sample (split-conformal) quantile ⌈(n+1)·coverage⌉ instead of the plain empirical one. */
-  conformal?: boolean;
+  /** Take the ⌈(n+1)·coverage⌉-th smallest miss instead of the ⌈n·coverage⌉-th (slightly wider for small n). */
+  finiteSample?: boolean;
+  /** Add beta × BTC return as a signal for MSTR. */
+  btc?: boolean;
   /**
    * Calibrate the lower and upper band separately from signed misses (each side at (1 - coverage) / 2), instead of
    * one symmetric multiplier from absolute misses.
@@ -47,10 +53,21 @@ export type PrevuOptions = {
 };
 const REGIME_WEEKENDS = 3;
 
+/** The settings Prevu ships with. Changed only by re-running band-variants.ts's pre-stated selection rule. */
+export const SHIPPED: Required<Omit<PrevuOptions, "name">> = {
+  volDays: 10, regime: true, finiteSample: true, asymmetric: true, btc: false,
+};
+
+/** The trained horizon nearest to h hours before the reopen, in log hours. */
+export function nearestHorizon(h: number): number {
+  const lh = Math.log(Math.max(h, 0.01));
+  return HORIZONS_H.reduce((best, x) => (Math.abs(Math.log(x) - lh) < Math.abs(Math.log(best) - lh) ? x : best), HORIZONS_H[0] as number);
+}
+
 export function createPrevu(opts: PrevuOptions = {}): Estimator & { features(ctx: Context): Features } {
-  // Shipped settings, chosen with src/analysis/band-variants.ts (results in PROGRESS / README).
-  const volDays = opts.volDays ?? 10;
-  opts = { regime: true, conformal: true, ...opts };
+  // Shipped settings: SHIPPED below, chosen by src/analysis/band-variants.ts on the selection windows only.
+  opts = { ...SHIPPED, ...Object.fromEntries(Object.entries(opts).filter(([, v]) => v !== undefined)) };
+  const volDays = opts.volDays!;
   let regimeNow = 1;
   const vetCache = new Map<string, Map<string, PoolVet>>();
   const featCache = new Map<string, Features>();
@@ -72,7 +89,7 @@ export function createPrevu(opts: PrevuOptions = {}): Estimator & { features(ctx
     if (dex) x.dex = dex.x;
     const perp = perpSignal(data, symbol, window.close, lastClose.price);
     if (perp) x.perp = perp.x;
-    if (USE_BTC && symbol === "MSTR") {
+    if (opts.btc && symbol === "MSTR") {
       const b = btcReturn(data, lastClose.t);
       if (b !== undefined) x.btc = b; // scaled by beta at estimate time
     }
@@ -101,13 +118,13 @@ export function createPrevu(opts: PrevuOptions = {}): Estimator & { features(ctx
 
   return {
     name: opts.name ?? "prevu",
-    description: "Prevu: vetted Base DEX pools and the trade.xyz perp, weighted by past accuracy, with a walk-forward 90% band.",
+    description: "Prevu: vetted Base DEX pools and the trade.xyz perp, weighted by past accuracy, with a walk-forward band targeting 90% coverage.",
     features,
 
     train(past: TrainingCase[]) {
       const rows = past.map((p) => {
         const f = features(p.ctx);
-        return { h: p.hoursBeforeReopen, f, close: p.ctx.window.close, y: Math.log(p.target / p.ctx.lastClose.price) };
+        return { h: nearestHorizon(p.hoursBeforeReopen), f, close: p.ctx.window.close, symbol: p.ctx.symbol, y: Math.log(p.target / p.ctx.lastClose.price) };
       });
       // MSTR's BTC beta: least squares of the reopen return on the BTC return, shrunk toward 1.
       const m = rows.filter((r) => r.f.x.btc !== undefined && r.h <= 1);
@@ -116,8 +133,15 @@ export function createPrevu(opts: PrevuOptions = {}): Estimator & { features(ctx
         beta = (sxy + 5e-4 * 1) / (sxx + 5e-4);
       }
       // Regime multiplier for each past window, from the windows before it (and for the next window, from all).
+      // One value per (window, stock): y doesn't depend on the horizon, and short holiday windows have no 36 h row.
       const byWindow = new Map<number, number[]>();
-      for (const r of rows) if (r.h === HORIZONS_H[0]) byWindow.set(r.close, [...(byWindow.get(r.close) ?? []), (r.y / r.f.s) ** 2]);
+      const seen = new Set<string>();
+      for (const r of rows) {
+        const k = `${r.close}|${r.symbol}`;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        byWindow.set(r.close, [...(byWindow.get(r.close) ?? []), (r.y / r.f.s) ** 2]);
+      }
       const closes = [...byWindow.keys()].sort((a, b) => a - b);
       const regimeAt = new Map<number, number>();
       const regimeOf = (prior: number[]) => {
@@ -131,7 +155,7 @@ export function createPrevu(opts: PrevuOptions = {}): Estimator & { features(ctx
       variance = {}; q = {}; qLo = {}; qHi = {};
       for (const h of HORIZONS_H) {
         const rs = rows.filter((r) => r.h === h);
-        if (rs.length < MIN_TRAIN) continue;
+        if (rs.length < MIN_TRAIN || new Set(rs.map((r) => r.close)).size < MIN_TRAIN_WINDOWS) continue;
         const v = {} as Record<SignalName, number>;
         for (const k of SIGNALS) {
           const z = rs.filter((r) => r.f.x[k] !== undefined)
@@ -141,20 +165,20 @@ export function createPrevu(opts: PrevuOptions = {}): Estimator & { features(ctx
         variance[h] = v;
         const norm = rs.map((r) => { const c = combine(r.f, h); return Math.abs(r.y - c.mean) / (c.scale * regimeAt.get(r.close)!); })
           .sort((a, b) => a - b);
-        const k = opts.conformal ? Math.ceil((norm.length + 1) * COVERAGE) : Math.ceil(COVERAGE * norm.length);
+        const k = opts.finiteSample ? Math.ceil((norm.length + 1) * COVERAGE) : Math.ceil(COVERAGE * norm.length);
         q[h] = norm[Math.min(norm.length - 1, k - 1)]!;
         // Signed version: the lower band uses the low tail of (y - mean) / scale, the upper band the high tail.
         const signed = rs.map((r) => { const c = combine(r.f, h); return (r.y - c.mean) / (c.scale * regimeAt.get(r.close)!); })
           .sort((a, b) => a - b);
         const tail = (1 - COVERAGE) / 2, n = signed.length;
-        const kk = opts.conformal ? Math.ceil((n + 1) * (1 - tail)) : Math.ceil(n * (1 - tail));
-        qHi[h] = Math.max(0, signed[Math.min(n - 1, kk - 1)]!);
-        qLo[h] = Math.max(0, -signed[Math.max(0, n - kk)]!);
+        const kk = opts.finiteSample ? Math.ceil((n + 1) * (1 - tail)) : Math.ceil(n * (1 - tail));
+        qHi[h] = Math.max(MIN_SIDE_RATIO * q[h]!, signed[Math.min(n - 1, kk - 1)]!);
+        qLo[h] = Math.max(MIN_SIDE_RATIO * q[h]!, -signed[Math.max(0, n - kk)]!);
       }
     },
 
     estimate(ctx: Context): Estimate | undefined {
-      const h = Math.round(((ctx.window.reopen - ctx.data.asOf) / 3600) * 100) / 100;
+      const h = nearestHorizon((ctx.window.reopen - ctx.data.asOf) / 3600);
       const f = features(ctx);
       const c = combine(f, h);
       const qh = (q[h] ?? PRIOR_Q) * regimeNow;

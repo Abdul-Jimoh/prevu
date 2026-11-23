@@ -20,6 +20,8 @@ for (const h of HORIZONS_H) {
     const f = prevu.features(ctx);
     const y = Math.log(c.target.price / c.lastClose.price);
     for (const [k, x] of Object.entries(f.x)) (acc[k] ??= []).push(Math.abs(y - x!) / f.s);
+    // MSTR's own close, so BTC (MSTR only) is compared like for like.
+    if (c.symbol === "MSTR") (acc["close(MSTR)"] ??= []).push(Math.abs(y) / f.s);
     if (c.symbol === "MSTR") { const b = btcReturn(ctx.data, c.lastClose.t); if (b !== undefined) (acc.btc ??= []).push(Math.abs(y - b) / f.s); }
   }
   console.log(`h=${String(h).padStart(5)}  ` + Object.entries(acc).map(([k, z]) => `${k} ${median(z).toFixed(2)} (${z.length})`).join("  "));
