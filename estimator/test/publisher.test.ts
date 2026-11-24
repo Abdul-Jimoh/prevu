@@ -31,6 +31,19 @@ describe("publisher", () => {
 });
 
 describe("publisher guards", () => {
+  it("refuses a band wider than the oracle's 50% limit, judged on the rounded integers", async () => {
+    const { bandTooWide } = await import("../src/publisher/live.js");
+    expect(bandTooWide({ fair: 100, lower: 75, upper: 125 })).toBe(false); // exactly 50%
+    expect(bandTooWide({ fair: 100, lower: 74.999999999, upper: 125 })).toBe(true); // floor pushes it over
+  });
+
+  it("syncs the calendar through the Christmas closure", async () => {
+    const { closedWindows } = await import("../src/data/calendar.js");
+    const last = closedWindows(Date.UTC(2026, 11, 1) / 1000, Date.UTC(2026, 11, 30) / 1000).at(-1)!;
+    expect(last.kind).toBe("holiday");
+    expect(last.days).toContain("2026-12-25");
+  });
+
   it("names every source captured more than 30 minutes before the estimate time", async () => {
     const { staleSources } = await import("../src/publisher/live.js");
     const at = 1_000_000;
@@ -40,12 +53,12 @@ describe("publisher guards", () => {
   it("skips a stock whose newer estimate is already on-chain and keeps going when one publish fails", async () => {
     const { publishEstimates } = await import("../src/publisher/chain.js");
     const tok = (n: number) => `0x${String(n).padStart(40, "0")}` as `0x${string}`;
-    const d = { oracle: tok(99), AAPL: { token: tok(1) }, MSFT: { token: tok(2) }, NVDA: { token: tok(3) } } as never;
+    const d = { oracle: tok(99), AAPL: { token: tok(1) }, MSFT: { token: tok(2) }, NVDA: { token: tok(3) }, TSLA: { token: tok(4) } } as never;
     const sent: string[] = [];
     const pub = {
       readContract: async ({ functionName, args }: { functionName: string; args: [string, bigint?] }) => {
-        if (functionName === "assets") return [tok(7), args[0] === tok(1) ? 1n : 0n];
-        if (functionName === "estimate") return { asOf: 2000n }; // AAPL already has an estimate at t = 2000
+        if (functionName === "assets") return [tok(7), args[0] === tok(1) || args[0] === tok(4) ? 1n : 0n];
+        if (functionName === "estimate") return { asOf: 2000n }; // AAPL and TSLA already have an estimate at t = 2000
         throw new Error(functionName);
       },
       simulateContract: async ({ args }: { args: [string] }) => {
@@ -57,9 +70,10 @@ describe("publisher guards", () => {
     const wallet = { writeContract: async (r: { args: [string] }) => { sent.push(r.args[0]); return "0xhash"; } };
     const c = { pub, wallet, chain: {}, account: tok(5), signer: {} } as never;
     const est = (symbol: string, asOf: number) => ({ symbol, asOf, estimate: { fair: 100, lower: 99, upper: 101 } }) as never;
-    const out = await publishEstimates(c, d, [est("AAPL", 1500), est("MSFT", 2500), est("NVDA", 2500)]);
+    const out = await publishEstimates(c, d, [est("AAPL", 1500), est("TSLA", 2000), est("MSFT", 2500), est("NVDA", 2500)]);
     expect(out.map((o) => o.status)).toEqual([
-      "skipped: oracle already has a newer estimate", "failed: MSFT reverted", "published",
+      "skipped: oracle already has a newer estimate", "skipped: oracle already has a newer estimate",
+      "failed: MSFT reverted", "published",
     ]);
     expect(sent).toEqual([tok(3)]);
   });

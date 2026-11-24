@@ -15,6 +15,23 @@ export const MAX_DATA_LAG = 30 * 60;
 /** The oracle's MAX_BAND_BPS: wider bands would revert on-chain, so they are refused here first. */
 export const MAX_BAND_BPS = 5_000;
 
+/** Prices as feed integers (8 decimals): the band is rounded outward so it never narrows. */
+export function toFeedUnits(e: Estimate, decimals = 8) {
+  const k = 10 ** decimals;
+  const fair = BigInt(Math.round(e.fair * k));
+  let lower = BigInt(Math.floor(e.lower * k));
+  let upper = BigInt(Math.ceil(e.upper * k));
+  if (lower > fair) lower = fair;
+  if (upper < fair) upper = fair;
+  return { fair, lower, upper };
+}
+
+/** True when the band, as the feed integers the oracle will check, is wider than MAX_BAND_BPS. */
+export function bandTooWide(e: Estimate): boolean {
+  const u = toFeedUnits(e);
+  return (u.upper - u.lower) * 10_000n > u.fair * BigInt(MAX_BAND_BPS);
+}
+
 /** Sources captured less recently than `at` minus MAX_DATA_LAG. */
 export function staleSources(horizon: Record<string, number>, at: number): [string, number][] {
   return Object.entries(horizon).filter(([, t]) => t < at - MAX_DATA_LAG);
@@ -82,8 +99,7 @@ export function liveEstimates(src: Sources, t: number, opts: { allowEarly?: bool
     const ctx = { symbol, window, lastClose: last, data };
     const e = prevu.estimate(ctx);
     if (!e || !(e.lower > 0 && e.lower <= e.fair && e.fair <= e.upper)) { refused.push({ symbol, reason: "no valid estimate" }); continue; }
-    const bandBps = ((e.upper - e.lower) / e.fair) * 1e4;
-    if (bandBps > MAX_BAND_BPS) { refused.push({ symbol, reason: `band ${bandBps.toFixed(0)} bps is wider than the oracle accepts` }); continue; }
+    if (bandTooWide(e)) { refused.push({ symbol, reason: `band ${(((e.upper - e.lower) / e.fair) * 1e4).toFixed(0)} bps is wider than the oracle accepts` }); continue; }
     const signals = Object.keys(prevu.features(ctx).x).filter((k) => k !== "close");
     estimates.push({
       symbol, asOf: t, window, hoursBeforeReopen, lastClose: last.price, estimate: e, signals,

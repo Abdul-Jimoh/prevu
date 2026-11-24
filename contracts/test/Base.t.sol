@@ -42,6 +42,14 @@ abstract contract BaseTest is Test {
         feed.push(a, t);
     }
 
+    /// Schedules the next weekend (Fri Nov 20 20:00 ET → Sun Nov 22 20:00 ET).
+    function _addNextWeekend() internal {
+        PrevuOracle.Window[] memory ws = new PrevuOracle.Window[](1);
+        ws[0] = PrevuOracle.Window(REOPEN + 5 days, REOPEN + 7 days, false);
+        vm.prank(owner);
+        oracle.addWindows(ws);
+    }
+
     function _publish(int256 fair, int256 lower, int256 upper, uint64 asOf) internal {
         vm.prank(publisher);
         oracle.publish(address(stock), fair, lower, upper, asOf);

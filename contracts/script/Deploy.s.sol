@@ -20,6 +20,8 @@ contract Deploy is Script {
     uint256 internal constant MAX_ESTIMATE_AGE = 3 hours;
     /// The official feeds' 24 h heartbeat plus 2 h grace: the bound a lender uses on the official feed while open.
     uint256 internal constant OFFICIAL_MAX_AGE = 26 hours;
+    /// The adapters refuse to price unless the window schedule reaches this far ahead (the publisher keeps it synced).
+    uint256 internal constant SCHEDULE_HORIZON = 7 days;
 
     function run() external {
         require(block.chainid != 8453, "testnet only");
@@ -41,10 +43,12 @@ contract Deploy is Script {
             ReplayAggregator feed =
                 new ReplayAggregator(8, string.concat("Coinbase ", s, " (replay of Base mainnet rounds)"), me);
             oracle.addAsset(address(token), feed);
-            PrevuAggregator lower =
-                new PrevuAggregator(oracle, address(token), PrevuAggregator.Kind.Lower, MAX_ESTIMATE_AGE);
-            PrevuAggregator fair =
-                new PrevuAggregator(oracle, address(token), PrevuAggregator.Kind.Fair, MAX_ESTIMATE_AGE);
+            PrevuAggregator lower = new PrevuAggregator(
+                oracle, address(token), PrevuAggregator.Kind.Lower, MAX_ESTIMATE_AGE, SCHEDULE_HORIZON
+            );
+            PrevuAggregator fair = new PrevuAggregator(
+                oracle, address(token), PrevuAggregator.Kind.Fair, MAX_ESTIMATE_AGE, SCHEDULE_HORIZON
+            );
             string memory obj = s;
             vm.serializeAddress(obj, "token", address(token));
             vm.serializeAddress(obj, "officialReplay", address(feed));

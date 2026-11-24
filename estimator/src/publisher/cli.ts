@@ -77,8 +77,9 @@ async function main() {
   console.log(`chain ${chainId} via ${rpc} at ${iso(now)}, sender ${c.account}, oracle ${d.oracle}`);
   if (at > now) throw new Error(`--at ${iso(at)} is after the chain's time ${iso(now)}`);
   if (cmd === "windows" || cmd === "tick") {
-    // The calendar covers 2026; the oracle gets windows from 30 days back through the Christmas closure.
-    console.log("windows:", await syncWindows(c, d, now - 30 * 86400, Date.UTC(2026, 11, 27) / 1000));
+    // The calendar covers 2026, so the schedule ends with the Christmas closure (reopen Sun Dec 27 20:00 ET =
+    // Dec 28 01:00 UTC). From about Dec 21 the adapters' 7-day horizon check refuses to price until 2027 is added.
+    console.log("windows:", await syncWindows(c, d, now - 30 * 86400, Date.UTC(2026, 11, 30) / 1000));
   }
   if (cmd === "replay" || cmd === "tick") {
     console.log("replayed rounds:", await replayRounds(c, d, now - Number(values.since) * 86400));

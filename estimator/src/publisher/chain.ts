@@ -7,7 +7,9 @@ import { privateKeyToAccount } from "viem/accounts";
 import { anvil, baseSepolia } from "viem/chains";
 import { closedWindows } from "../data/calendar.js";
 import { RAW, ROOT, SYMBOLS, type Symbol } from "../data/paths.js";
-import type { LiveEstimate } from "./live.js";
+import { toFeedUnits, type LiveEstimate } from "./live.js";
+
+export { toFeedUnits };
 
 const abi = (name: string, file = `${name}.sol`) =>
   JSON.parse(readFileSync(join(ROOT, "contracts/out", file, `${name}.json`), "utf8")).abi as Abi;
@@ -57,7 +59,11 @@ export async function syncWindows(c: Clients, d: Deployment, from: number, to: n
   if (n > 0n) {
     const last = (await c.pub.readContract({ address: d.oracle, abi: ORACLE_ABI, functionName: "windowByIndex", args: [n - 1n] })) as Win;
     // After seeding, the oracle only accepts windows that start in the future.
-    after = Math.max(after, Number(last.reopen), Number((await c.pub.getBlock()).timestamp) + 1);
+    const now = Number((await c.pub.getBlock()).timestamp);
+    const missed = closedWindows(Number(last.reopen), now).filter((w) => w.close >= Number(last.reopen) && w.close <= now);
+    // A closure that already started can't be added any more; the adapters refuse to price until it has passed.
+    if (missed.length) console.warn(`windows already started and can no longer be added: ${missed.map((w) => new Date(w.close * 1000).toISOString()).join(", ")}`);
+    after = Math.max(after, Number(last.reopen), now + 1);
   }
   const ws = closedWindows(after, to).filter((w) => w.close >= after)
     .map((w) => ({ close: BigInt(w.close), reopen: BigInt(w.reopen), holiday: w.kind === "holiday" }));
@@ -92,16 +98,6 @@ export async function replayRounds(c: Clients, d: Deployment, since: number, bat
   return out;
 }
 
-/** Prices as feed integers (8 decimals): the band is rounded outward so it never narrows. */
-export function toFeedUnits(e: LiveEstimate["estimate"], decimals = 8) {
-  const k = 10 ** decimals;
-  const fair = BigInt(Math.round(e.fair * k));
-  let lower = BigInt(Math.floor(e.lower * k));
-  let upper = BigInt(Math.ceil(e.upper * k));
-  if (lower > fair) lower = fair;
-  if (upper < fair) upper = fair;
-  return { fair, lower, upper };
-}
 
 /** Publishes each estimate unless the oracle already has one at or after its time. */
 export async function publishEstimates(c: Clients, d: Deployment, estimates: LiveEstimate[]) {

@@ -23,7 +23,7 @@ contract WeekendScenarioTest is BaseTest {
     function setUp() public override {
         super.setUp();
         usdc = new TestToken("Prevu test USDC", "tUSDC", 6, owner);
-        PrevuAggregator lower = new PrevuAggregator(oracle, address(stock), PrevuAggregator.Kind.Lower, 2 hours);
+        PrevuAggregator lower = new PrevuAggregator(oracle, address(stock), PrevuAggregator.Kind.Lower, 2 hours, 0);
         frozenVault = new DemoLendingVault(stock, usdc, feed, LTV, LIQ, 90 hours);
         prevuVault = new DemoLendingVault(stock, usdc, lower, LTV, LIQ, 26 hours);
         vm.startPrank(owner);
@@ -192,6 +192,10 @@ contract WeekendScenarioTest is BaseTest {
         vm.prank(keeper);
         vm.expectRevert(DemoLendingVault.Healthy.selector);
         frozenVault.liquidate(alice);
+        _replay(102_20000000, CLOSE - 1 hours); // 7665 / 10220 = exactly 75%: still healthy
+        vm.prank(keeper);
+        vm.expectRevert(DemoLendingVault.Healthy.selector);
+        frozenVault.liquidate(alice);
         _replay(102e8, CLOSE - 1 hours); // 7665 / 10200 = 75.1%
         vm.startPrank(keeper);
         usdc.approve(address(frozenVault), loan);
@@ -203,6 +207,7 @@ contract WeekendScenarioTest is BaseTest {
     /// While the market is open the Prevu vault reads the official feed with a heartbeat-sized bound, so it keeps
     /// working through the feed's normal multi-hour quiet spells.
     function test_prevuVaultWorksOnWeekdays() public {
+        _addNextWeekend();
         vm.warp(REOPEN);
         _replay(REOPEN_PRICE, REOPEN);
         vm.warp(REOPEN + 20 hours); // Monday, market open; the round is 20 h old, which would trip any short bound
