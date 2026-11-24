@@ -1,0 +1,85 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { buildCases, trainingCases } from "../backtest/harness.js";
+import { Snapshot, type Sources } from "../backtest/snapshot.js";
+import type { Estimate } from "../backtest/types.js";
+import { windowAt, type ClosedWindow } from "../data/calendar.js";
+import { RAW, SYMBOLS, type Symbol } from "../data/paths.js";
+import { blockTimestamp } from "../data/time.js";
+import { createPrevu } from "../model/prevu.js";
+
+/** The earliest horizon the band was trained on; estimates earlier than this would reuse the 36 h quantile. */
+export const MAX_HOURS_BEFORE_REOPEN = 36;
+/** A live estimate needs every source captured to within this many seconds of the estimate time. */
+export const MAX_DATA_LAG = 30 * 60;
+const TRAIN_FROM = Date.UTC(2026, 7, 1) / 1000;
+
+export type LiveEstimate = {
+  symbol: Symbol;
+  asOf: number;
+  window: ClosedWindow;
+  hoursBeforeReopen: number;
+  lastClose: number;
+  estimate: Estimate;
+  /** Signals the fair value used (dex, perp), from the model's features. */
+  signals: string[];
+  /** Set when the estimate falls outside the trained horizons; the publisher refuses these unless forced. */
+  flag?: "early";
+};
+
+export type Refusal = { symbol: Symbol; reason: string };
+
+/** How far each source has been captured, in unix seconds. A live estimate can't use data past these. */
+export function dataHorizon(): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const dir of ["swaps", "swaps-b", "swaps-c"]) {
+    const p = join(RAW, dir, "_state.json");
+    if (existsSync(p)) out[dir] = blockTimestamp(JSON.parse(readFileSync(p, "utf8")).next - 1);
+  }
+  const iso = (x: string) => Math.floor(Date.parse(x) / 1000);
+  for (const coin of ["BTC", "ETH", ...SYMBOLS.map((s) => `xyz_${s}`)]) {
+    const p = join(RAW, "hl", `${coin}_1m.json`);
+    if (existsSync(p)) out[`hl:${coin}`] = iso(JSON.parse(readFileSync(p, "utf8")).lastCapturedAt);
+  }
+  for (const s of SYMBOLS) {
+    const p = join(RAW, "feeds", `${s}.json`);
+    if (existsSync(p)) out[`feed:${s}`] = iso(JSON.parse(readFileSync(p, "utf8")).capturedAt);
+  }
+  return out;
+}
+
+/**
+ * Prevu's estimate for every stock at time `t`, trained walk-forward exactly as in the backtest: on every past
+ * case that reopened before this window closed. Returns refusals for stocks it can't or shouldn't estimate.
+ */
+export function liveEstimates(src: Sources, t: number, opts: { allowEarly?: boolean } = {}): { estimates: LiveEstimate[]; refused: Refusal[] } {
+  const window = windowAt(t);
+  if (!window) return { estimates: [], refused: SYMBOLS.map((symbol) => ({ symbol, reason: "market open at this time" })) };
+  const hoursBeforeReopen = (window.reopen - t) / 3600;
+  if (hoursBeforeReopen > MAX_HOURS_BEFORE_REOPEN && !opts.allowEarly) {
+    const reason = `${hoursBeforeReopen.toFixed(1)} h before the reopen; bands are trained up to ${MAX_HOURS_BEFORE_REOPEN} h`;
+    return { estimates: [], refused: SYMBOLS.map((symbol) => ({ symbol, reason })) };
+  }
+  const { cases } = buildCases(src, TRAIN_FROM, window.close);
+  const prevu = createPrevu();
+  prevu.train!(trainingCases(src, cases, window.close));
+
+  const data = new Snapshot(src, t);
+  const estimates: LiveEstimate[] = [];
+  const refused: Refusal[] = [];
+  for (const symbol of SYMBOLS) {
+    const last = src.feeds[symbol].lastBefore(window.close);
+    if (!last) { refused.push({ symbol, reason: "no official round before the close" }); continue; }
+    const after = src.feeds[symbol].firstAtOrAfter(window.close);
+    if (after && after.t < t) { refused.push({ symbol, reason: "official feed updated inside the window" }); continue; }
+    const ctx = { symbol, window, lastClose: last, data };
+    const e = prevu.estimate(ctx);
+    if (!e || !(e.lower > 0 && e.lower <= e.fair && e.fair <= e.upper)) { refused.push({ symbol, reason: "no valid estimate" }); continue; }
+    const signals = Object.keys(prevu.features(ctx).x).filter((k) => k !== "close");
+    estimates.push({
+      symbol, asOf: t, window, hoursBeforeReopen, lastClose: last.price, estimate: e, signals,
+      ...(hoursBeforeReopen > MAX_HOURS_BEFORE_REOPEN ? { flag: "early" as const } : {}),
+    });
+  }
+  return { estimates, refused };
+}

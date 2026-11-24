@@ -6,7 +6,8 @@
   "scripts": {
     "backtest": "tsx src/backtest/run.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "publisher": "tsx src/publisher/cli.ts"
   },
   "dependencies": {
     "viem": "^2.58.4"

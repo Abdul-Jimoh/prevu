@@ -87,20 +87,28 @@ describe("short holiday windows", () => {
     const src = fake({});
     const prevu = createPrevu();
     const past: TrainingCase[] = [];
-    // Six past windows, one of them a 24 h holiday, each with 10 stocks' worth of 12 h and 1 h rows.
+    // Six past windows, one of them a 24 h holiday, each with 12 h and 1 h rows for all 10 stocks (so the regime
+    // term, deduped per (window, stock), sees several stocks per window).
     for (let w = 0; w < 6; w++) {
       const close = CLOSE - (6 - w) * 7 * 86400;
       const reopen = close + (w === 3 ? 24 : 48) * H;
       const window = { close, reopen, kind: (w === 3 ? "holiday" : "weekend") as "holiday" | "weekend", days: [] };
-      for (let k = 0; k < 10; k++) for (const h of [12, 1]) {
+      for (let k = 0; k < SYMBOLS.length; k++) for (const h of [12, 1]) {
         past.push({ hoursBeforeReopen: h, target: 100 * (1 + ((k % 5) - 2) / 100),
-          ctx: { symbol: "NVDA", window, lastClose: { t: close - H, price: 100, round: 1 }, data: new Snapshot(src, reopen - h * H) } });
+          ctx: { symbol: SYMBOLS[k]!, window, lastClose: { t: close - H, price: 100, round: 1 }, data: new Snapshot(src, reopen - h * H) } });
       }
     }
     prevu.train!(past);
     const e = prevu.estimate({ symbol: "NVDA", window: { close: CLOSE, reopen: REOPEN, kind: "weekend", days: [] }, lastClose: { t: CLOSE - H, price: 100, round: 1 }, data: new Snapshot(src, REOPEN - 1 * H) })!;
     for (const v of [e.fair, e.lower, e.upper]) expect(Number.isFinite(v)).toBe(true);
     expect(e.lower).toBeLessThan(e.fair);
+    // And an estimate inside a 24 h holiday window itself.
+    const hol = { close: CLOSE, reopen: CLOSE + 24 * H, kind: "holiday" as const, days: [] };
+    for (const symbol of ["NVDA", "AAPL"] as const) {
+      const x = prevu.estimate({ symbol, window: hol, lastClose: { t: CLOSE - H, price: 100, round: 1 }, data: new Snapshot(src, CLOSE + 12 * H) })!;
+      for (const v of [x.fair, x.lower, x.upper]) expect(Number.isFinite(v)).toBe(true);
+      expect(x.lower).toBeLessThan(x.upper);
+    }
   });
 });
 

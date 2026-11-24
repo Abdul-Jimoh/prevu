@@ -62,25 +62,31 @@ export function buildCases(src: Sources, from: number, to: number): { cases: Cas
   return { cases, skipped };
 }
 
+const ctxOf = (src: Sources, c: Case, h: number) => ({
+  symbol: c.symbol, window: c.window, lastClose: c.lastClose, data: new Snapshot(src, c.window.reopen - h * 3600),
+});
+
+/** Training cases for an estimate made in a window that closed at `close`: every case that reopened by then. */
+export function trainingCases(src: Sources, cases: Case[], close: number): TrainingCase[] {
+  return cases.filter((p) => p.window.reopen <= close).flatMap((p) =>
+    HORIZONS_H.filter((h) => p.window.reopen - h * 3600 > p.window.close)
+      .map((h) => ({ ctx: ctxOf(src, p, h), hoursBeforeReopen: h, target: p.target.price })));
+}
+
 export function run(src: Sources, cases: Case[], estimators: Estimator[]): Result[] {
   const out: Result[] = [];
   const ordered = [...cases].sort((a, b) => a.window.reopen - b.window.reopen);
-  const ctxOf = (c: Case, h: number) => ({
-    symbol: c.symbol, window: c.window, lastClose: c.lastClose, data: new Snapshot(src, c.window.reopen - h * 3600),
-  });
   let trainedFor = -1;
   for (const c of ordered) {
     if (c.window.close !== trainedFor) {
       trainedFor = c.window.close;
-      const past: TrainingCase[] = ordered.filter((p) => p.window.reopen <= c.window.close).flatMap((p) =>
-        HORIZONS_H.filter((h) => p.window.reopen - h * 3600 > p.window.close)
-          .map((h) => ({ ctx: ctxOf(p, h), hoursBeforeReopen: h, target: p.target.price })));
+      const past = trainingCases(src, ordered, c.window.close);
       for (const est of estimators) est.train?.(past);
     }
     for (const h of HORIZONS_H) {
       const asOf = c.window.reopen - h * 3600;
       if (asOf <= c.window.close) continue;
-      const ctx = ctxOf(c, h);
+      const ctx = ctxOf(src, c, h);
       for (const est of estimators) {
         const e = est.estimate(ctx) ?? null;
         out.push({

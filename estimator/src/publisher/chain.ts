@@ -1,0 +1,119 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  createPublicClient, createWalletClient, http, type Abi, type Address, type Chain, type PublicClient, type WalletClient,
+} from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { anvil, baseSepolia } from "viem/chains";
+import { closedWindows } from "../data/calendar.js";
+import { RAW, ROOT, SYMBOLS, type Symbol } from "../data/paths.js";
+import type { LiveEstimate } from "./live.js";
+
+const abi = (name: string, file = `${name}.sol`) =>
+  JSON.parse(readFileSync(join(ROOT, "contracts/out", file, `${name}.json`), "utf8")).abi as Abi;
+export const ORACLE_ABI = abi("PrevuOracle");
+export const REPLAY_ABI = abi("ReplayAggregator");
+
+export type Deployment = {
+  chainId: number; oracle: Address; usdc: Address; publisher: Address;
+  vaultFrozenFeed: Address; vaultPrevu: Address;
+} & Record<Symbol, { token: Address; officialReplay: Address; prevuFair: Address; prevuLower: Address }>;
+
+export function loadDeployment(chainId: number): Deployment {
+  return JSON.parse(readFileSync(join(ROOT, "contracts/deployments", `${chainId}.json`), "utf8"));
+}
+
+export type Clients = { pub: PublicClient; wallet: WalletClient; chain: Chain; account: Address };
+
+/** Clients for Base Sepolia or a local anvil. Refuses Base mainnet: the publisher is testnet-only. */
+export function connect(rpc: string, privateKey: `0x${string}`, chainId: number): Clients {
+  if (chainId === 8453) throw new Error("the publisher is testnet-only; refusing Base mainnet");
+  const chain = chainId === 31337 ? anvil : chainId === 84532 ? baseSepolia : undefined;
+  if (!chain) throw new Error(`unknown chain ${chainId}`);
+  const account = privateKeyToAccount(privateKey);
+  const transport = http(rpc);
+  return {
+    pub: createPublicClient({ chain, transport }) as PublicClient,
+    wallet: createWalletClient({ chain, transport, account }),
+    chain, account: account.address,
+  };
+}
+
+async function send(c: Clients, address: Address, abi: Abi, functionName: string, args: unknown[]) {
+  const { request } = await c.pub.simulateContract({ address, abi, functionName, args, account: c.account, chain: c.chain } as never);
+  const hash = await c.wallet.writeContract(request as never);
+  const r = await c.pub.waitForTransactionReceipt({ hash });
+  if (r.status !== "success") throw new Error(`${functionName} reverted: ${hash}`);
+  return { hash, gas: r.gasUsed };
+}
+
+type Win = { close: bigint; reopen: bigint; holiday: boolean };
+
+/** Appends the calendar's closed windows that come after the oracle's last one, up to `to`. */
+export async function syncWindows(c: Clients, d: Deployment, from: number, to: number) {
+  const n = (await c.pub.readContract({ address: d.oracle, abi: ORACLE_ABI, functionName: "windowCount" })) as bigint;
+  let after = from;
+  if (n > 0n) {
+    const last = (await c.pub.readContract({ address: d.oracle, abi: ORACLE_ABI, functionName: "windowByIndex", args: [n - 1n] })) as Win;
+    after = Math.max(after, Number(last.reopen));
+  }
+  const ws = closedWindows(after, to).filter((w) => w.close >= after)
+    .map((w) => ({ close: BigInt(w.close), reopen: BigInt(w.reopen), holiday: w.kind === "holiday" }));
+  if (!ws.length) return { added: 0 };
+  const tx = await send(c, d.oracle, ORACLE_ABI, "addWindows", [ws]);
+  return { added: ws.length, ...tx };
+}
+
+/**
+ * Replays recorded Base mainnet rounds into each stock's ReplayAggregator: rounds newer than the replay's latest and
+ * not in the future, with their original answers and timestamps. A fresh replay starts at `since`.
+ */
+export async function replayRounds(c: Clients, d: Deployment, since: number, batch = 150) {
+  const now = Number((await c.pub.getBlock()).timestamp);
+  const out: Record<string, number> = {};
+  for (const s of SYMBOLS) {
+    const feed = d[s].officialReplay;
+    const latest = (await c.pub.readContract({ address: feed, abi: REPLAY_ABI, functionName: "latestRound" })) as bigint;
+    let lastT = since - 1;
+    if (latest > 0n) {
+      const r = (await c.pub.readContract({ address: feed, abi: REPLAY_ABI, functionName: "latestRoundData" })) as readonly bigint[];
+      lastT = Number(r[3]);
+    }
+    const rec = JSON.parse(readFileSync(join(RAW, "feeds", `${s}.json`), "utf8")) as { rounds: { answer: string; updatedAt: number }[] };
+    const todo = rec.rounds.filter((r) => r.updatedAt > lastT && r.updatedAt <= now);
+    for (let i = 0; i < todo.length; i += batch) {
+      const part = todo.slice(i, i + batch);
+      await send(c, feed, REPLAY_ABI, "push", [part.map((r) => BigInt(r.answer)), part.map((r) => BigInt(r.updatedAt))]);
+    }
+    out[s] = todo.length;
+  }
+  return out;
+}
+
+/** Prices as feed integers (8 decimals): the band is rounded outward so it never narrows. */
+export function toFeedUnits(e: LiveEstimate["estimate"], decimals = 8) {
+  const k = 10 ** decimals;
+  const fair = BigInt(Math.round(e.fair * k));
+  let lower = BigInt(Math.floor(e.lower * k));
+  let upper = BigInt(Math.ceil(e.upper * k));
+  if (lower > fair) lower = fair;
+  if (upper < fair) upper = fair;
+  return { fair, lower, upper };
+}
+
+/** Publishes each estimate unless the oracle already has one at or after its time. */
+export async function publishEstimates(c: Clients, d: Deployment, estimates: LiveEstimate[]) {
+  const out: { symbol: Symbol; status: string; hash?: string }[] = [];
+  for (const e of estimates) {
+    const token = d[e.symbol].token;
+    const asset = (await c.pub.readContract({ address: d.oracle, abi: ORACLE_ABI, functionName: "assets", args: [token] })) as readonly [Address, bigint];
+    if (asset[1] > 0n) {
+      const prev = (await c.pub.readContract({ address: d.oracle, abi: ORACLE_ABI, functionName: "estimate", args: [token, asset[1]] })) as { asOf: bigint };
+      if (Number(prev.asOf) >= e.asOf) { out.push({ symbol: e.symbol, status: "skipped: oracle already has a newer estimate" }); continue; }
+    }
+    const u = toFeedUnits(e.estimate);
+    const tx = await send(c, d.oracle, ORACLE_ABI, "publish", [token, u.fair, u.lower, u.upper, BigInt(e.asOf)]);
+    out.push({ symbol: e.symbol, status: "published", hash: tx.hash });
+  }
+  return out;
+}
