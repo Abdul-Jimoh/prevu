@@ -35,6 +35,10 @@ describe("publisher guards", () => {
     const { bandTooWide } = await import("../src/publisher/live.js");
     expect(bandTooWide({ fair: 100, lower: 75, upper: 125 })).toBe(false); // exactly 50%
     expect(bandTooWide({ fair: 100, lower: 74.999999999, upper: 125 })).toBe(true); // floor pushes it over
+    // Under 50% as floats, over 50% once rounded to the integers the oracle checks.
+    const e = { fair: 100.0000000049, lower: 75.0000000099, upper: 125.0000000101 };
+    expect(((e.upper - e.lower) / e.fair) * 1e4).toBeLessThan(5000);
+    expect(bandTooWide(e)).toBe(true);
   });
 
   it("syncs the calendar through the Christmas closure", async () => {

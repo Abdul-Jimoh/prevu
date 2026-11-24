@@ -69,7 +69,8 @@ contract Deploy is Script {
         string memory out = vm.serializeUint(json, "chainId", block.chainid);
         vm.stopBroadcast();
 
-        vm.writeJson(out, string.concat("deployments/", vm.toString(block.chainid), ".json"));
+        string memory path = vm.envOr("DEPLOY_OUT", string.concat("deployments/", vm.toString(block.chainid), ".json"));
+        vm.writeJson(out, path);
         console2.log("oracle", address(oracle));
     }
 }

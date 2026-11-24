@@ -92,8 +92,17 @@ contract PrevuAggregatorTest is BaseTest {
         readAt = bound(readAt, publishAt, REOPEN + 1 days);
         vm.warp(readAt);
         bool fresh = readAt < REOPEN && readAt - publishAt <= 2 hours;
-        // Closed and stale: no price. Open again but no reopen round yet: no price (never the frozen one).
-        if (!fresh) vm.expectRevert();
+        // Closed and stale: no price. Open again: with this test's one-window schedule the schedule has run out
+        // (or, exactly at the reopen, the feed hasn't resumed); never the frozen round.
+        if (!fresh) {
+            if (readAt < REOPEN) {
+                vm.expectRevert(PrevuAggregator.NoFreshEstimate.selector);
+            } else if (readAt > REOPEN) {
+                vm.expectRevert(PrevuAggregator.ScheduleExpired.selector);
+            } else {
+                vm.expectRevert(abi.encodeWithSelector(PrevuAggregator.OfficialNotResumed.selector, CLOSE - 3 hours));
+            }
+        }
         (, int256 a,, uint256 at,) = lower.latestRoundData();
         if (fresh) {
             assertEq(a, 99e8);
@@ -159,6 +168,29 @@ contract PrevuAggregatorTest is BaseTest {
         _replay(105e8, hClose + 24 hours + 1 minutes);
         (, int256 a,,,) = lower.latestRoundData();
         assertEq(a, 105e8);
+    }
+
+    /// Boundaries: a schedule reaching exactly `horizon` ahead is enough; a round exactly RESUME_GRACE before the
+    /// reopen counts as resumed, one second earlier does not.
+    function test_horizonAndGraceBoundaries() public {
+        PrevuAggregator h = new PrevuAggregator(oracle, address(stock), PrevuAggregator.Kind.Lower, 2 hours, 7 days);
+        _addNextWeekend(); // reopens at REOPEN + 7 days
+        vm.warp(REOPEN);
+        _replay(104e8, REOPEN - 5 minutes);
+        (, int256 a,,,) = h.latestRoundData(); // schedule ends exactly now + 7 days; round exactly at the grace edge
+        assertEq(a, 104e8);
+        vm.warp(REOPEN + 1);
+        vm.expectRevert(PrevuAggregator.ScheduleExpired.selector);
+        h.latestRoundData();
+    }
+
+    function test_roundJustBeforeGraceIsPreClosure() public {
+        _addNextWeekend();
+        vm.warp(REOPEN - 5 minutes - 1);
+        _replay(104e8, REOPEN - 5 minutes - 1); // feeds don't update while closed; this models a clock-skewed round
+        vm.warp(REOPEN + 1 minutes);
+        vm.expectRevert(abi.encodeWithSelector(PrevuAggregator.OfficialNotResumed.selector, REOPEN - 5 minutes - 1));
+        lower.latestRoundData();
     }
 
     function _addLaterWindow(uint64 close) internal {

@@ -62,6 +62,13 @@ export async function syncWindows(c: Clients, d: Deployment, from: number, to: n
     const now = Number((await c.pub.getBlock()).timestamp);
     const missed = closedWindows(Number(last.reopen), now).filter((w) => w.close >= Number(last.reopen) && w.close <= now);
     // A closure that already started can't be added any more; the adapters refuse to price until it has passed.
+    // If one of them is still in progress, adding later windows now would restore the schedule horizon and let the
+    // adapters treat the rest of that closure as open. Wait until it has ended.
+    const ongoing = missed.find((w) => now < w.reopen);
+    if (ongoing) {
+      console.warn(`closure ${new Date(ongoing.close * 1000).toISOString()} is in progress but not on-chain; not syncing until it ends`);
+      return { added: 0 };
+    }
     if (missed.length) console.warn(`windows already started and can no longer be added: ${missed.map((w) => new Date(w.close * 1000).toISOString()).join(", ")}`);
     after = Math.max(after, Number(last.reopen), now + 1);
   }

@@ -10,8 +10,9 @@ import {DemoLendingVault} from "../src/demo/DemoLendingVault.sol";
 contract DeployTest is Test {
     function test_deployScriptSettings() public {
         vm.setEnv("PRIVATE_KEY", "0x2a");
+        vm.setEnv("DEPLOY_OUT", "deployments/test.json"); // leave a real local deployment record alone
         new Deploy().run();
-        string memory j = vm.readFile("deployments/31337.json");
+        string memory j = vm.readFile("deployments/test.json");
         DemoLendingVault frozen = DemoLendingVault(vm.parseJsonAddress(j, ".vaultFrozenFeed"));
         DemoLendingVault prevu = DemoLendingVault(vm.parseJsonAddress(j, ".vaultPrevu"));
         PrevuAggregator lower = PrevuAggregator(vm.parseJsonAddress(j, ".MSTR.prevuLower"));
