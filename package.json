@@ -8,7 +8,8 @@
     "backtest": "pnpm --filter @prevu/estimator backtest",
     "test": "pnpm -r test",
     "contracts:setup": "cd contracts && rm -rf lib && forge install --no-git foundry-rs/forge-std@v1.17.0 OpenZeppelin/openzeppelin-contracts@v5.1.0",
-    "contracts:test": "cd contracts && forge test"
+    "contracts:test": "cd contracts && forge test",
+    "contracts:coverage": "cd contracts && forge coverage --no-match-coverage \"script|test\""
   },
   "packageManager": "pnpm@10.34.5"
 }

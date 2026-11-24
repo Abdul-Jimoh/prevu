@@ -113,4 +113,74 @@ contract WeekendScenarioTest is BaseTest {
         // Seized: 7665 × 1.05 / 95 = 84.718... tMSTR.
         assertApproxEqAbs(stock.balanceOf(keeper), 84_71842105, 1);
     }
+
+    // ----- vault edge cases -----
+
+    function test_repayCapsAtDebtAndUnlocksWithdraw() public {
+        vm.warp(CLOSE - 2 hours);
+        uint256 loan = _maxBorrow(frozenVault, alice);
+        vm.startPrank(alice);
+        // Any withdrawal at max LTV would breach it.
+        vm.expectPartialRevert(DemoLendingVault.ExceedsLtv.selector);
+        frozenVault.withdraw(1);
+        // Over-repaying only takes what is owed.
+        usdc.approve(address(frozenVault), type(uint256).max);
+        frozenVault.repay(loan + 1_000e6);
+        assertEq(frozenVault.debtOf(alice), 0);
+        assertEq(usdc.balanceOf(alice), 0);
+        frozenVault.withdraw(100e8);
+        assertEq(stock.balanceOf(alice), 100e8);
+        vm.stopPrank();
+    }
+
+    function test_withdrawKeepsLtv() public {
+        vm.warp(CLOSE - 2 hours);
+        vm.startPrank(alice);
+        stock.approve(address(frozenVault), 100e8);
+        frozenVault.deposit(100e8);
+        frozenVault.borrow(3_832_500_000); // half the limit: 3,832.5 USDC
+        frozenVault.withdraw(50e8); // leaves exactly max LTV
+        vm.expectPartialRevert(DemoLendingVault.ExceedsLtv.selector);
+        frozenVault.withdraw(1);
+        vm.expectRevert(); // more than deposited: arithmetic underflow
+        frozenVault.withdraw(51e8);
+        vm.stopPrank();
+    }
+
+    function test_healthyLoanCannotBeLiquidated() public {
+        vm.warp(CLOSE - 2 hours);
+        _maxBorrow(frozenVault, alice);
+        vm.prank(keeper);
+        vm.expectRevert(DemoLendingVault.Healthy.selector);
+        frozenVault.liquidate(alice);
+    }
+
+    function test_seizureCappedAtCollateral() public {
+        vm.warp(CLOSE - 2 hours);
+        uint256 loan = _maxBorrow(frozenVault, alice);
+        vm.warp(CLOSE - 1 hours);
+        _replay(50e8, CLOSE - 1 hours); // debt 7665 > collateral value 5000
+        vm.startPrank(keeper);
+        usdc.approve(address(frozenVault), loan);
+        frozenVault.liquidate(alice);
+        vm.stopPrank();
+        assertEq(stock.balanceOf(keeper), 100e8);
+        assertEq(frozenVault.collateralOf(alice), 0);
+    }
+
+    function test_rejectsNonPositivePrice() public {
+        vm.warp(CLOSE - 1 hours);
+        _replay(0, CLOSE - 1 hours);
+        vm.expectRevert(DemoLendingVault.BadPrice.selector);
+        frozenVault.price();
+    }
+
+    function test_constructorRejectsBadLtvs() public {
+        vm.expectRevert(DemoLendingVault.BadParams.selector);
+        new DemoLendingVault(stock, usdc, feed, 0, LIQ, 1 hours);
+        vm.expectRevert(DemoLendingVault.BadParams.selector);
+        new DemoLendingVault(stock, usdc, feed, LIQ, LIQ, 1 hours);
+        vm.expectRevert(DemoLendingVault.BadParams.selector);
+        new DemoLendingVault(stock, usdc, feed, LTV, 10_000, 1 hours);
+    }
 }

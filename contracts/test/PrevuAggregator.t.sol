@@ -82,6 +82,31 @@ contract PrevuAggregatorTest is BaseTest {
             assertEq(a, FRIDAY);
         }
     }
+
+    function test_readsAndRoundLookups() public {
+        assertEq(fair.version(), 1);
+        assertEq(fair.description(), "Prevu Coinbase MSTR (replay) (fair value)");
+        // Official round ids pass straight through.
+        (uint80 id, int256 a,,,) = lower.getRoundData(1);
+        assertEq(id, 1);
+        assertEq(a, FRIDAY);
+        // Prevu round ids carry the flag and resolve to the stored estimate.
+        vm.warp(CLOSE + 24 hours);
+        _publish(102_45078820, 99_15722937, 105_85374430, CLOSE + 24 hours);
+        uint80 flagged = lower.PREVU_FLAG() | 1;
+        (, int256 lo,,,) = lower.getRoundData(flagged);
+        (, int256 fv,,,) = fair.getRoundData(flagged);
+        assertEq(lo, 99_15722937);
+        assertEq(fv, 102_45078820);
+        uint80 missing = lower.PREVU_FLAG() | 2;
+        vm.expectRevert(PrevuOracle_.NoRound.selector);
+        lower.getRoundData(missing);
+    }
+
+    function test_constructorRejectsUnknownAsset() public {
+        vm.expectRevert(PrevuOracle_.UnknownAsset.selector);
+        new PrevuAggregator(oracle, makeAddr("unknown"), PrevuAggregator.Kind.Lower, 2 hours);
+    }
 }
 
 library PrevuAggregatorWindowHelper {

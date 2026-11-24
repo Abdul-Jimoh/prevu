@@ -3,6 +3,9 @@ pragma solidity 0.8.28;
 
 import {BaseTest} from "./Base.t.sol";
 import {PrevuOracle} from "../src/PrevuOracle.sol";
+import {ReplayAggregator} from "../src/demo/ReplayAggregator.sol";
+import {AggregatorV3Interface} from "../src/interfaces/AggregatorV3Interface.sol";
+import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 
 contract PrevuOracleTest is BaseTest {
     function test_regime() public view {
@@ -106,5 +109,87 @@ contract PrevuOracleTest is BaseTest {
             assertLe(e.fair, e.upper);
             assertLe(uint256(e.upper - e.lower) * 10_000, uint256(e.fair) * oracle.MAX_BAND_BPS());
         } catch {}
+    }
+
+    // ----- admin and reads -----
+
+    function test_setPublisherOwnerOnly() public {
+        address next = makeAddr("next");
+        vm.expectPartialRevert(Ownable.OwnableUnauthorizedAccount.selector);
+        oracle.setPublisher(next);
+        vm.prank(owner);
+        oracle.setPublisher(next);
+        assertEq(oracle.publisher(), next);
+        vm.warp(CLOSE + 1 hours);
+        vm.expectRevert(PrevuOracle.NotPublisher.selector);
+        _publish(100, 99, 101, CLOSE + 1 hours); // the old publisher is out
+    }
+
+    function test_addAssetRejectsDuplicatesAndZero() public {
+        vm.startPrank(owner);
+        vm.expectRevert(PrevuOracle.AssetExists.selector);
+        oracle.addAsset(address(stock), feed);
+        vm.expectRevert(PrevuOracle.UnknownAsset.selector);
+        oracle.addAsset(makeAddr("t2"), AggregatorV3Interface(address(0)));
+        vm.expectRevert(PrevuOracle.UnknownAsset.selector);
+        oracle.addAsset(address(0), feed);
+        vm.stopPrank();
+    }
+
+    function test_unknownAssetAndMissingRounds() public {
+        address nobody = makeAddr("nobody");
+        vm.warp(CLOSE + 1 hours);
+        vm.prank(publisher);
+        vm.expectRevert(PrevuOracle.UnknownAsset.selector);
+        oracle.publish(nobody, 100, 99, 101, CLOSE + 1 hours);
+        vm.expectRevert(PrevuOracle.UnknownAsset.selector);
+        oracle.officialFeedStale(nobody);
+        vm.expectRevert(PrevuOracle.NoRound.selector);
+        oracle.latest(address(stock));
+        vm.expectRevert(PrevuOracle.NoRound.selector);
+        oracle.estimate(address(stock), 1);
+    }
+
+    function test_windowListingAndHolidayRegime() public {
+        PrevuOracle.Window[] memory ws = new PrevuOracle.Window[](1);
+        ws[0] = PrevuOracle.Window(REOPEN + 4 days, REOPEN + 5 days, true);
+        vm.prank(owner);
+        oracle.addWindows(ws);
+        assertEq(oracle.windowCount(), 2);
+        PrevuOracle.Window memory w = oracle.windowByIndex(1);
+        assertEq(w.close, REOPEN + 4 days);
+        assertTrue(w.holiday);
+        assertEq(uint256(oracle.regimeAt(REOPEN + 4 days + 1)), uint256(PrevuOracle.Regime.Holiday));
+        assertEq(uint256(oracle.regimeAt(REOPEN + 1 days)), uint256(PrevuOracle.Regime.Open));
+    }
+
+    // ----- replay stand-in feed -----
+
+    function test_replayRejectsFutureAndBackwardsRounds() public {
+        int256[] memory a = new int256[](1);
+        uint64[] memory t = new uint64[](1);
+        (a[0], t[0]) = (1, uint64(block.timestamp + 1));
+        vm.startPrank(owner);
+        vm.expectRevert(ReplayAggregator.OutOfOrder.selector);
+        feed.push(a, t);
+        t[0] = CLOSE - 4 hours; // before the round replayed in setUp
+        vm.expectRevert(ReplayAggregator.OutOfOrder.selector);
+        feed.push(a, t);
+        vm.stopPrank();
+        vm.expectPartialRevert(Ownable.OwnableUnauthorizedAccount.selector);
+        feed.push(a, t);
+    }
+
+    function test_replayRounds() public view {
+        (uint80 id, int256 answer,, uint256 at,) = feed.getRoundData(1);
+        assertEq(id, 1);
+        assertEq(answer, FRIDAY);
+        assertEq(at, CLOSE - 3 hours);
+        assertEq(feed.version(), 1);
+    }
+
+    function test_replayMissingRound() public {
+        vm.expectRevert(ReplayAggregator.NoRound.selector);
+        feed.getRoundData(2);
     }
 }
