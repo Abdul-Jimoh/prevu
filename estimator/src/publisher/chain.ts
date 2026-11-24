@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  createPublicClient, createWalletClient, http, type Abi, type Address, type Chain, type PublicClient, type WalletClient,
+  createPublicClient, createWalletClient, http, type Abi, type Account, type Address, type Chain, type PublicClient, type WalletClient,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { anvil, baseSepolia } from "viem/chains";
@@ -23,7 +23,8 @@ export function loadDeployment(chainId: number): Deployment {
   return JSON.parse(readFileSync(join(ROOT, "contracts/deployments", `${chainId}.json`), "utf8"));
 }
 
-export type Clients = { pub: PublicClient; wallet: WalletClient; chain: Chain; account: Address };
+/** `signer` signs locally: the RPC node never holds the key (public RPCs refuse eth_sendTransaction anyway). */
+export type Clients = { pub: PublicClient; wallet: WalletClient; chain: Chain; account: Address; signer: Account };
 
 /** Clients for Base Sepolia or a local anvil. Refuses Base mainnet: the publisher is testnet-only. */
 export function connect(rpc: string, privateKey: `0x${string}`, chainId: number): Clients {
@@ -35,12 +36,12 @@ export function connect(rpc: string, privateKey: `0x${string}`, chainId: number)
   return {
     pub: createPublicClient({ chain, transport }) as PublicClient,
     wallet: createWalletClient({ chain, transport, account }),
-    chain, account: account.address,
+    chain, account: account.address, signer: account,
   };
 }
 
 async function send(c: Clients, address: Address, abi: Abi, functionName: string, args: unknown[]) {
-  const { request } = await c.pub.simulateContract({ address, abi, functionName, args, account: c.account, chain: c.chain } as never);
+  const { request } = await c.pub.simulateContract({ address, abi, functionName, args, account: c.signer, chain: c.chain } as never);
   const hash = await c.wallet.writeContract(request as never);
   const r = await c.pub.waitForTransactionReceipt({ hash });
   if (r.status !== "success") throw new Error(`${functionName} reverted: ${hash}`);
