@@ -29,3 +29,38 @@ describe("publisher", () => {
     expect(r.refused[0]!.reason).toMatch(/46\.0 h before the reopen/);
   });
 });
+
+describe("publisher guards", () => {
+  it("names every source captured more than 30 minutes before the estimate time", async () => {
+    const { staleSources } = await import("../src/publisher/live.js");
+    const at = 1_000_000;
+    expect(staleSources({ fresh: at - 60, edge: at - 1800, old: at - 1801 }, at)).toEqual([["old", at - 1801]]);
+  });
+
+  it("skips a stock whose newer estimate is already on-chain and keeps going when one publish fails", async () => {
+    const { publishEstimates } = await import("../src/publisher/chain.js");
+    const tok = (n: number) => `0x${String(n).padStart(40, "0")}` as `0x${string}`;
+    const d = { oracle: tok(99), AAPL: { token: tok(1) }, MSFT: { token: tok(2) }, NVDA: { token: tok(3) } } as never;
+    const sent: string[] = [];
+    const pub = {
+      readContract: async ({ functionName, args }: { functionName: string; args: [string, bigint?] }) => {
+        if (functionName === "assets") return [tok(7), args[0] === tok(1) ? 1n : 0n];
+        if (functionName === "estimate") return { asOf: 2000n }; // AAPL already has an estimate at t = 2000
+        throw new Error(functionName);
+      },
+      simulateContract: async ({ args }: { args: [string] }) => {
+        if (args[0] === tok(2)) throw new Error("MSFT reverted\nlong details");
+        return { request: { args } };
+      },
+      waitForTransactionReceipt: async () => ({ status: "success", gasUsed: 1n }),
+    };
+    const wallet = { writeContract: async (r: { args: [string] }) => { sent.push(r.args[0]); return "0xhash"; } };
+    const c = { pub, wallet, chain: {}, account: tok(5), signer: {} } as never;
+    const est = (symbol: string, asOf: number) => ({ symbol, asOf, estimate: { fair: 100, lower: 99, upper: 101 } }) as never;
+    const out = await publishEstimates(c, d, [est("AAPL", 1500), est("MSFT", 2500), est("NVDA", 2500)]);
+    expect(out.map((o) => o.status)).toEqual([
+      "skipped: oracle already has a newer estimate", "failed: MSFT reverted", "published",
+    ]);
+    expect(sent).toEqual([tok(3)]);
+  });
+});

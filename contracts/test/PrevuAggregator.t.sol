@@ -26,24 +26,26 @@ contract PrevuAggregatorTest is BaseTest {
 
     function test_servesPrevuWhileClosed() public {
         vm.warp(CLOSE + 24 hours);
-        _publish(102_45078820, 99_15722937, 105_85374430, CLOSE + 24 hours);
+        _publish(102_45078820, 99_46565344, 105_94249360, CLOSE + 24 hours);
         (uint80 id, int256 a,, uint256 at,) = lower.latestRoundData();
-        assertEq(a, 99_15722937);
+        assertEq(a, 99_46565344);
         assertEq(at, CLOSE + 24 hours);
         assertEq(id, lower.PREVU_FLAG() | 1);
         (, int256 f,,,) = fair.latestRoundData();
         assertEq(f, 102_45078820);
         (, int256 again,,,) = lower.getRoundData(id);
-        assertEq(again, 99_15722937);
+        assertEq(again, 99_46565344);
     }
 
-    /// No fresh estimate: the frozen official round comes back unchanged, so the lender's staleness check trips.
-    function test_failsSafeToFrozenOfficial() public {
-        vm.warp(CLOSE + 10 hours);
-        _publish(102e8, 99e8, 105e8, CLOSE + 1 hours); // 9 h old > maxEstimateAge
-        (, int256 a,, uint256 at,) = lower.latestRoundData();
-        assertEq(a, FRIDAY);
-        assertEq(at, CLOSE - 3 hours);
+    /// No fresh estimate while closed: no price at all, so a lender halts instead of using the frozen one.
+    function test_failsClosedWithoutFreshEstimate() public {
+        vm.warp(CLOSE + 1 hours);
+        vm.expectRevert(PrevuAggregator.NoFreshEstimate.selector);
+        lower.latestRoundData();
+        _publish(102e8, 99e8, 105e8, CLOSE + 1 hours);
+        vm.warp(CLOSE + 10 hours); // 9 h old > maxEstimateAge
+        vm.expectRevert(PrevuAggregator.NoFreshEstimate.selector);
+        lower.latestRoundData();
     }
 
     function test_defersToOfficialAfterReopen() public {
@@ -62,8 +64,19 @@ contract PrevuAggregatorTest is BaseTest {
         uint64 nextClose = REOPEN + 5 days;
         PrevuAggregatorWindowHelper.add(vm, oracle, owner, nextClose, nextClose + 2 days);
         vm.warp(nextClose + 30 minutes);
-        (, int256 a,,,) = lower.latestRoundData();
-        assertEq(a, FRIDAY); // the official round, not the stale estimate
+        vm.expectRevert(PrevuAggregator.NoFreshEstimate.selector);
+        lower.latestRoundData();
+    }
+
+    /// Back-to-back windows (close == previous reopen): an estimate young enough to pass the age check must still
+    /// not carry over into the next window.
+    function test_adjacentWindowDoesNotReuseEstimate() public {
+        vm.warp(REOPEN - 10 minutes);
+        _publish(102e8, 99e8, 105e8, REOPEN - 10 minutes);
+        PrevuAggregatorWindowHelper.add(vm, oracle, owner, REOPEN, REOPEN + 1 days);
+        vm.warp(REOPEN + 20 minutes); // estimate is 30 min old, inside maxEstimateAge
+        vm.expectRevert(PrevuAggregator.NoFreshEstimate.selector);
+        lower.latestRoundData();
     }
 
     /// Fuzz: whatever time it is, the adapter returns either the official round or an estimate from the current
@@ -74,12 +87,14 @@ contract PrevuAggregatorTest is BaseTest {
         _publish(102e8, 99e8, 105e8, uint64(publishAt));
         readAt = bound(readAt, publishAt, REOPEN + 1 days);
         vm.warp(readAt);
+        bool fresh = readAt < REOPEN && readAt - publishAt <= 2 hours;
+        if (readAt < REOPEN && !fresh) vm.expectRevert(PrevuAggregator.NoFreshEstimate.selector);
         (, int256 a,, uint256 at,) = lower.latestRoundData();
-        if (a == 99e8) {
-            assertLt(readAt, REOPEN);
-            assertLe(readAt - at, 2 hours);
-        } else {
-            assertEq(a, FRIDAY);
+        if (fresh) {
+            assertEq(a, 99e8);
+            assertEq(at, publishAt);
+        } else if (readAt >= REOPEN) {
+            assertEq(a, FRIDAY); // open again: official passthrough
         }
     }
 
@@ -92,11 +107,11 @@ contract PrevuAggregatorTest is BaseTest {
         assertEq(a, FRIDAY);
         // Prevu round ids carry the flag and resolve to the stored estimate.
         vm.warp(CLOSE + 24 hours);
-        _publish(102_45078820, 99_15722937, 105_85374430, CLOSE + 24 hours);
+        _publish(102_45078820, 99_46565344, 105_94249360, CLOSE + 24 hours);
         uint80 flagged = lower.PREVU_FLAG() | 1;
         (, int256 lo,,,) = lower.getRoundData(flagged);
         (, int256 fv,,,) = fair.getRoundData(flagged);
-        assertEq(lo, 99_15722937);
+        assertEq(lo, 99_46565344);
         assertEq(fv, 102_45078820);
         uint80 missing = lower.PREVU_FLAG() | 2;
         vm.expectRevert(PrevuOracle_.NoRound.selector);

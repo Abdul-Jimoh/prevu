@@ -12,6 +12,13 @@ import { createPrevu } from "../model/prevu.js";
 export const MAX_HOURS_BEFORE_REOPEN = 36;
 /** A live estimate needs every source captured to within this many seconds of the estimate time. */
 export const MAX_DATA_LAG = 30 * 60;
+/** The oracle's MAX_BAND_BPS: wider bands would revert on-chain, so they are refused here first. */
+export const MAX_BAND_BPS = 5_000;
+
+/** Sources captured less recently than `at` minus MAX_DATA_LAG. */
+export function staleSources(horizon: Record<string, number>, at: number): [string, number][] {
+  return Object.entries(horizon).filter(([, t]) => t < at - MAX_DATA_LAG);
+}
 const TRAIN_FROM = Date.UTC(2026, 7, 1) / 1000;
 
 export type LiveEstimate = {
@@ -75,6 +82,8 @@ export function liveEstimates(src: Sources, t: number, opts: { allowEarly?: bool
     const ctx = { symbol, window, lastClose: last, data };
     const e = prevu.estimate(ctx);
     if (!e || !(e.lower > 0 && e.lower <= e.fair && e.fair <= e.upper)) { refused.push({ symbol, reason: "no valid estimate" }); continue; }
+    const bandBps = ((e.upper - e.lower) / e.fair) * 1e4;
+    if (bandBps > MAX_BAND_BPS) { refused.push({ symbol, reason: `band ${bandBps.toFixed(0)} bps is wider than the oracle accepts` }); continue; }
     const signals = Object.keys(prevu.features(ctx).x).filter((k) => k !== "close");
     estimates.push({
       symbol, asOf: t, window, hoursBeforeReopen, lastClose: last.price, estimate: e, signals,

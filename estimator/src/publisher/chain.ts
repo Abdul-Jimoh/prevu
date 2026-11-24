@@ -56,7 +56,8 @@ export async function syncWindows(c: Clients, d: Deployment, from: number, to: n
   let after = from;
   if (n > 0n) {
     const last = (await c.pub.readContract({ address: d.oracle, abi: ORACLE_ABI, functionName: "windowByIndex", args: [n - 1n] })) as Win;
-    after = Math.max(after, Number(last.reopen));
+    // After seeding, the oracle only accepts windows that start in the future.
+    after = Math.max(after, Number(last.reopen), Number((await c.pub.getBlock()).timestamp) + 1);
   }
   const ws = closedWindows(after, to).filter((w) => w.close >= after)
     .map((w) => ({ close: BigInt(w.close), reopen: BigInt(w.reopen), holiday: w.kind === "holiday" }));
@@ -106,15 +107,24 @@ export function toFeedUnits(e: LiveEstimate["estimate"], decimals = 8) {
 export async function publishEstimates(c: Clients, d: Deployment, estimates: LiveEstimate[]) {
   const out: { symbol: Symbol; status: string; hash?: string }[] = [];
   for (const e of estimates) {
-    const token = d[e.symbol].token;
-    const asset = (await c.pub.readContract({ address: d.oracle, abi: ORACLE_ABI, functionName: "assets", args: [token] })) as readonly [Address, bigint];
-    if (asset[1] > 0n) {
-      const prev = (await c.pub.readContract({ address: d.oracle, abi: ORACLE_ABI, functionName: "estimate", args: [token, asset[1]] })) as { asOf: bigint };
-      if (Number(prev.asOf) >= e.asOf) { out.push({ symbol: e.symbol, status: "skipped: oracle already has a newer estimate" }); continue; }
+    // One stock's failure (RPC error, revert) must not stop the others.
+    try {
+      out.push(await publishOne(c, d, e));
+    } catch (err) {
+      out.push({ symbol: e.symbol, status: `failed: ${(err instanceof Error ? err.message : String(err)).split("\n")[0]}` });
     }
-    const u = toFeedUnits(e.estimate);
-    const tx = await send(c, d.oracle, ORACLE_ABI, "publish", [token, u.fair, u.lower, u.upper, BigInt(e.asOf)]);
-    out.push({ symbol: e.symbol, status: "published", hash: tx.hash });
   }
   return out;
+}
+
+async function publishOne(c: Clients, d: Deployment, e: LiveEstimate): Promise<{ symbol: Symbol; status: string; hash?: string }> {
+  const token = d[e.symbol].token;
+  const asset = (await c.pub.readContract({ address: d.oracle, abi: ORACLE_ABI, functionName: "assets", args: [token] })) as readonly [Address, bigint];
+  if (asset[1] > 0n) {
+    const prev = (await c.pub.readContract({ address: d.oracle, abi: ORACLE_ABI, functionName: "estimate", args: [token, asset[1]] })) as { asOf: bigint };
+    if (Number(prev.asOf) >= e.asOf) return { symbol: e.symbol, status: "skipped: oracle already has a newer estimate" };
+  }
+  const u = toFeedUnits(e.estimate);
+  const tx = await send(c, d.oracle, ORACLE_ABI, "publish", [token, u.fair, u.lower, u.upper, BigInt(e.asOf)]);
+  return { symbol: e.symbol, status: "published", hash: tx.hash };
 }

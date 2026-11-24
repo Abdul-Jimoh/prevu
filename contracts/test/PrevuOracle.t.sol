@@ -17,10 +17,10 @@ contract PrevuOracleTest is BaseTest {
 
     function test_publishAndRead() public {
         vm.warp(CLOSE + 24 hours);
-        _publish(102_45078820, 99_15722937, 105_85374430, CLOSE + 24 hours);
+        _publish(102_45078820, 99_46565344, 105_94249360, CLOSE + 24 hours);
         (PrevuOracle.Estimate memory e, uint80 round, PrevuOracle.Regime r, bool stale) = oracle.latest(address(stock));
         assertEq(round, 1);
-        assertEq(e.lower, 99_15722937);
+        assertEq(e.lower, 99_46565344);
         assertEq(uint256(r), uint256(PrevuOracle.Regime.Closed));
         assertTrue(stale);
     }
@@ -54,6 +54,19 @@ contract PrevuOracleTest is BaseTest {
         _publish(100e8, 0, 101e8, CLOSE + 1 hours);
         vm.expectRevert(PrevuOracle.BandTooWide.selector);
         _publish(100e8, 70e8, 121e8, CLOSE + 1 hours);
+    }
+
+    function test_noPastWindowsAfterSeeding() public {
+        vm.warp(REOPEN + 3 days);
+        PrevuOracle.Window[] memory ws = new PrevuOracle.Window[](1);
+        ws[0] = PrevuOracle.Window(REOPEN + 1 days, REOPEN + 2 days, false); // after the last window, but past
+        vm.prank(owner);
+        vm.expectRevert(PrevuOracle.BadWindow.selector);
+        oracle.addWindows(ws);
+        ws[0] = PrevuOracle.Window(REOPEN + 4 days, REOPEN + 5 days, false);
+        vm.prank(owner);
+        oracle.addWindows(ws);
+        assertEq(oracle.windowCount(), 2);
     }
 
     function test_windowsAppendOnly() public {

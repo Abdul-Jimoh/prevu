@@ -7,8 +7,10 @@ import {PrevuOracle} from "./PrevuOracle.sol";
 /// @title PrevuAggregator
 /// @notice A drop-in Chainlink AggregatorV3Interface for one stock: the official feed while the market is open,
 ///         Prevu's lower band (or fair value) while it is closed. A lender swaps its feed address for this one.
-/// @dev Fails safe: if no Prevu estimate for the current closed window is fresher than `maxEstimateAge`, it serves the
-///      frozen official round unchanged, so the lender's own staleness check trips exactly as it does today.
+/// @dev Fails closed: while the market is closed, it returns a price only from a Prevu estimate made in the current
+///      closed window and at most `maxEstimateAge` old; with none, latestRoundData reverts (NoFreshEstimate), so a
+///      lender halts instead of using the frozen official price. While the market is open it passes the official
+///      round through, and the lender's usual heartbeat-sized staleness bound applies.
 ///      Round ids: official rounds pass through unchanged; Prevu rounds are PREVU_FLAG | prevuRound.
 contract PrevuAggregator is AggregatorV3Interface {
     enum Kind {
@@ -25,6 +27,7 @@ contract PrevuAggregator is AggregatorV3Interface {
     uint256 public immutable maxEstimateAge;
 
     error NoRound();
+    error NoFreshEstimate();
 
     constructor(PrevuOracle oracle_, address token_, Kind kind_, uint256 maxEstimateAge_) {
         oracle = oracle_;
@@ -59,6 +62,7 @@ contract PrevuAggregator is AggregatorV3Interface {
                     return (id, _pick(e), e.asOf, e.asOf, id);
                 }
             }
+            revert NoFreshEstimate();
         }
         return official.latestRoundData();
     }

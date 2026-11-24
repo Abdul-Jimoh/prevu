@@ -8,11 +8,11 @@ import {TestToken} from "../src/demo/TestToken.sol";
 
 /// The demo's story, on the real MSTR weekend of 2026-11-13..15 (numbers from estimator/results/backtest.json):
 /// the official feed held 109.50 all weekend; it reopened at 103.62 (-5.4%). On Saturday 20:00 ET (24 h before the
-/// reopen) Prevu estimated 102.45 with a lower band of 99.16.
+/// reopen) Prevu estimated 102.45 with a band of [99.47, 105.94] (rounded to 8 decimals here).
 contract WeekendScenarioTest is BaseTest {
     TestToken usdc;
     DemoLendingVault frozenVault; // official feed, staleness bound loose enough to keep lending all weekend
-    DemoLendingVault prevuVault; // Prevu lower band
+    DemoLendingVault prevuVault; // Prevu lower band; heartbeat-sized bound like any lender on the official feed
     address alice = makeAddr("alice");
     address bob = makeAddr("bob");
     address keeper = makeAddr("keeper");
@@ -25,7 +25,7 @@ contract WeekendScenarioTest is BaseTest {
         usdc = new TestToken("Prevu test USDC", "tUSDC", 6, owner);
         PrevuAggregator lower = new PrevuAggregator(oracle, address(stock), PrevuAggregator.Kind.Lower, 2 hours);
         frozenVault = new DemoLendingVault(stock, usdc, feed, LTV, LIQ, 90 hours);
-        prevuVault = new DemoLendingVault(stock, usdc, lower, LTV, LIQ, 2 hours);
+        prevuVault = new DemoLendingVault(stock, usdc, lower, LTV, LIQ, 26 hours);
         vm.startPrank(owner);
         usdc.mint(address(frozenVault), 1_000_000e6);
         usdc.mint(address(prevuVault), 1_000_000e6);
@@ -48,12 +48,12 @@ contract WeekendScenarioTest is BaseTest {
         // Saturday 20:00 ET: Prevu has published; the official feed still says 109.50.
         uint64 sat = CLOSE + 24 hours;
         vm.warp(sat);
-        _publish(102_45078820, 99_15722937, 105_85374430, sat);
+        _publish(102_45078820, 99_46565344, 105_94249360, sat);
 
         uint256 frozenLoan = _maxBorrow(frozenVault, alice); // 100 × 109.50 × 70%
-        uint256 prevuLoan = _maxBorrow(prevuVault, bob); // 100 × 99.16 × 70%
+        uint256 prevuLoan = _maxBorrow(prevuVault, bob); // 100 × 99.46565344 × 70%
         assertEq(frozenLoan, 7_665e6);
-        assertEq(prevuLoan, 6_941_006_055); // 6,941.006055 USDC
+        assertEq(prevuLoan, 6_962_595_740); // 6,962.595740 USDC
         emit log_named_decimal_uint("frozen-feed loan (USDC)", frozenLoan, 6);
         emit log_named_decimal_uint("Prevu loan (USDC)", prevuLoan, 6);
 
@@ -61,8 +61,8 @@ contract WeekendScenarioTest is BaseTest {
         vm.warp(REOPEN + 1);
         _replay(REOPEN_PRICE, REOPEN);
 
-        // The frozen-feed loan is now above the liquidation LTV (7665 / 10362 = 74.0% < 75%: still healthy, but)
-        // it is above the 70% the lender intended, i.e. it lent against value that had already gone.
+        // The frozen-feed loan is now at 7665 / 10362 = 74.0%: below the 75% liquidation LTV, but above the 70% the
+        // lender intended, i.e. it lent against value that had already gone.
         uint256 aliceValue = frozenVault.valueOf(100e8, REOPEN_PRICE);
         assertGt(frozenLoan * 10_000, aliceValue * LTV);
         // The Prevu loan stays inside the intended LTV at the reopen price.
@@ -182,5 +182,38 @@ contract WeekendScenarioTest is BaseTest {
         new DemoLendingVault(stock, usdc, feed, LIQ, LIQ, 1 hours);
         vm.expectRevert(DemoLendingVault.BadParams.selector);
         new DemoLendingVault(stock, usdc, feed, LTV, 10_000, 1 hours);
+    }
+
+    function test_liquidationThresholdIsLiquidationLtv() public {
+        vm.warp(CLOSE - 2 hours);
+        uint256 loan = _maxBorrow(frozenVault, alice); // 7665 at 109.50
+        vm.warp(CLOSE - 1 hours);
+        _replay(104e8, CLOSE - 1 hours); // 7665 / 10400 = 73.7%: above max LTV, below liquidation LTV
+        vm.prank(keeper);
+        vm.expectRevert(DemoLendingVault.Healthy.selector);
+        frozenVault.liquidate(alice);
+        _replay(102e8, CLOSE - 1 hours); // 7665 / 10200 = 75.1%
+        vm.startPrank(keeper);
+        usdc.approve(address(frozenVault), loan);
+        frozenVault.liquidate(alice);
+        vm.stopPrank();
+        assertEq(frozenVault.debtOf(alice), 0);
+    }
+
+    /// While the market is open the Prevu vault reads the official feed with a heartbeat-sized bound, so it keeps
+    /// working through the feed's normal multi-hour quiet spells.
+    function test_prevuVaultWorksOnWeekdays() public {
+        vm.warp(REOPEN);
+        _replay(REOPEN_PRICE, REOPEN);
+        vm.warp(REOPEN + 20 hours); // Monday, market open; the round is 20 h old, which would trip any short bound
+        assertEq(prevuVault.price(), REOPEN_PRICE);
+        assertEq(_maxBorrow(prevuVault, bob), prevuVault.valueOf(100e8, REOPEN_PRICE) * LTV / 10_000);
+    }
+
+    /// While closed with no fresh estimate the Prevu vault halts instead of using the frozen price.
+    function test_prevuVaultHaltsWithoutFreshEstimate() public {
+        vm.warp(CLOSE + 1 hours);
+        vm.expectRevert(PrevuAggregator.NoFreshEstimate.selector);
+        prevuVault.price();
     }
 }

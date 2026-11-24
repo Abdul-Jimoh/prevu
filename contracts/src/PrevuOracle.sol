@@ -80,12 +80,15 @@ contract PrevuOracle is Ownable2Step {
         emit AssetAdded(token, address(official));
     }
 
-    /// @notice Appends closed windows. Windows are append-only, ordered and non-overlapping, so a past regime can't
-    ///         be rewritten after estimates were published against it.
+    /// @notice Appends closed windows. Windows are append-only, ordered and non-overlapping, and after the first
+    ///         call each new window must start in the future, so time that has already passed as open (or closed)
+    ///         can't be relabelled. The first call may include past windows, to seed the schedule's history.
     function addWindows(Window[] calldata ws) external onlyOwner {
+        bool seeding = _windows.length == 0;
         for (uint256 i; i < ws.length; i++) {
             Window calldata w = ws[i];
             if (w.reopen <= w.close) revert BadWindow();
+            if (!seeding && w.close <= block.timestamp) revert BadWindow();
             uint256 n = _windows.length;
             if (n > 0 && w.close < _windows[n - 1].reopen) revert BadWindow();
             _windows.push(w);

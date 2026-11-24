@@ -15,7 +15,7 @@ import { Sources } from "../backtest/snapshot.js";
 import { windowAt } from "../data/calendar.js";
 import { ROOT } from "../data/paths.js";
 import { connect, loadDeployment, publishEstimates, replayRounds, syncWindows } from "./chain.js";
-import { dataHorizon, liveEstimates, MAX_DATA_LAG } from "./live.js";
+import { dataHorizon, liveEstimates, MAX_DATA_LAG, staleSources } from "./live.js";
 
 const envFile = join(ROOT, ".env.local");
 if (existsSync(envFile)) {
@@ -49,7 +49,7 @@ function chain() {
 
 function estimate() {
   const horizon = dataHorizon();
-  const behind = Object.entries(horizon).filter(([, t]) => t < at - MAX_DATA_LAG);
+  const behind = staleSources(horizon, at);
   if (behind.length && !values["allow-stale"]) {
     console.error(`data not captured up to ${iso(at)} (minus ${MAX_DATA_LAG / 60} min): ${behind.map(([k, t]) => `${k} ${iso(t)}`).join(", ")}`);
     console.error("run `pnpm capture` first, or pass --allow-stale");
@@ -77,8 +77,8 @@ async function main() {
   console.log(`chain ${chainId} via ${rpc} at ${iso(now)}, sender ${c.account}, oracle ${d.oracle}`);
   if (at > now) throw new Error(`--at ${iso(at)} is after the chain's time ${iso(now)}`);
   if (cmd === "windows" || cmd === "tick") {
-    // The calendar covers 2026; the oracle gets windows from 30 days back to Dec 20.
-    console.log("windows:", await syncWindows(c, d, now - 30 * 86400, Date.UTC(2026, 11, 20) / 1000));
+    // The calendar covers 2026; the oracle gets windows from 30 days back through the Christmas closure.
+    console.log("windows:", await syncWindows(c, d, now - 30 * 86400, Date.UTC(2026, 11, 27) / 1000));
   }
   if (cmd === "replay" || cmd === "tick") {
     console.log("replayed rounds:", await replayRounds(c, d, now - Number(values.since) * 86400));

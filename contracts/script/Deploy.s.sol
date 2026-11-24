@@ -16,7 +16,10 @@ import {DemoLendingVault} from "../src/demo/DemoLendingVault.sol";
 contract Deploy is Script {
     string[10] internal SYMBOLS = ["AAPL", "AMZN", "GOOGL", "META", "MSFT", "MSTR", "NVDA", "SNDK", "SPCX", "TSLA"];
     string internal constant DEMO = "MSTR";
-    uint256 internal constant MAX_ESTIMATE_AGE = 2 hours;
+    /// Estimates older than this are not served (the publisher posts every 30 minutes).
+    uint256 internal constant MAX_ESTIMATE_AGE = 3 hours;
+    /// The official feeds' 24 h heartbeat plus 2 h grace: the bound a lender uses on the official feed while open.
+    uint256 internal constant OFFICIAL_MAX_AGE = 26 hours;
 
     function run() external {
         require(block.chainid != 8453, "testnet only");
@@ -50,7 +53,7 @@ contract Deploy is Script {
 
             if (keccak256(bytes(s)) == keccak256(bytes(DEMO))) {
                 DemoLendingVault frozen = new DemoLendingVault(token, usdc, feed, 7_000, 7_500, 90 hours);
-                DemoLendingVault prevu = new DemoLendingVault(token, usdc, lower, 7_000, 7_500, MAX_ESTIMATE_AGE);
+                DemoLendingVault prevu = new DemoLendingVault(token, usdc, lower, 7_000, 7_500, OFFICIAL_MAX_AGE);
                 usdc.mint(address(frozen), 10_000_000e6);
                 usdc.mint(address(prevu), 10_000_000e6);
                 vm.serializeAddress(json, "vaultFrozenFeed", address(frozen));
