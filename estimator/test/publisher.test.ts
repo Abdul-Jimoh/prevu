@@ -22,11 +22,11 @@ describe("publisher", () => {
     expect(r.refused).toHaveLength(10);
     expect(r.refused[0]!.reason).toMatch(/open/);
   });
-  it("refuses more than 36 h before the reopen", () => {
-    // Sat Nov 21 03:00 UTC is 46 h before the Sun 20:00 ET reopen.
-    const r = liveEstimates(noData, utc("2026-11-21T03:00:00Z"));
+  it("refuses more than 48 h before the reopen", () => {
+    // Fri Dec 25 03:00 UTC is 70 h before the reopen after Christmas (Sun Dec 27 20:00 ET).
+    const r = liveEstimates(noData, utc("2026-12-25T03:00:00Z"));
     expect(r.estimates).toEqual([]);
-    expect(r.refused[0]!.reason).toMatch(/46\.0 h before the reopen/);
+    expect(r.refused[0]!.reason).toMatch(/70\.0 h before the reopen/);
   });
 });
 

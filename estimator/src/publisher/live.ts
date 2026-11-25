@@ -8,8 +8,11 @@ import { RAW, SYMBOLS, type Symbol } from "../data/paths.js";
 import { blockTimestamp } from "../data/time.js";
 import { createPrevu } from "../model/prevu.js";
 
-/** The earliest horizon the band was trained on; estimates earlier than this would reuse the 36 h quantile. */
-export const MAX_HOURS_BEFORE_REOPEN = 36;
+/**
+ * Estimates further than this before the reopen are refused: the earliest trained horizon is 47 h, so this covers
+ * a whole weekend, but not the first day of a longer (holiday) closure.
+ */
+export const MAX_HOURS_BEFORE_REOPEN = 48;
 /** A live estimate needs every source captured to within this many seconds of the estimate time. */
 export const MAX_DATA_LAG = 30 * 60;
 /** The oracle's MAX_BAND_BPS: wider bands would revert on-chain, so they are refused here first. */
@@ -81,7 +84,7 @@ export function liveEstimates(src: Sources, t: number, opts: { allowEarly?: bool
   if (!window) return { estimates: [], refused: SYMBOLS.map((symbol) => ({ symbol, reason: "market open at this time" })) };
   const hoursBeforeReopen = (window.reopen - t) / 3600;
   if (hoursBeforeReopen > MAX_HOURS_BEFORE_REOPEN && !opts.allowEarly) {
-    const reason = `${hoursBeforeReopen.toFixed(1)} h before the reopen; bands are trained up to ${MAX_HOURS_BEFORE_REOPEN} h`;
+    const reason = `${hoursBeforeReopen.toFixed(1)} h before the reopen; estimates start ${MAX_HOURS_BEFORE_REOPEN} h before it`;
     return { estimates: [], refused: SYMBOLS.map((symbol) => ({ symbol, reason })) };
   }
   const { cases } = buildCases(src, TRAIN_FROM, window.close);

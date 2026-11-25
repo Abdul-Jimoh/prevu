@@ -4,8 +4,8 @@ import { SYMBOLS, type Symbol } from "../data/paths.js";
 import { Snapshot, type Sources } from "./snapshot.js";
 import type { Estimate, Estimator, TrainingCase } from "./types.js";
 
-/** Estimate times, in hours before the reopen. */
-export const HORIZONS_H = [36, 24, 12, 6, 1, 0.05] as const;
+/** Estimate times, in hours before the reopen. 47 h is one hour after a weekend close (Fri 21:00 ET). */
+export const HORIZONS_H = [47, 42, 36, 24, 12, 6, 1, 0.05] as const;
 
 /** One weekend (or holiday) for one stock: what lenders saw, and what the feed said when it came back. */
 export type Case = {

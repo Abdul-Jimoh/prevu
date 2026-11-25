@@ -2,6 +2,9 @@
 // windows too. Disclosure: the rule was written after an earlier comparison on all windows had been seen, and the
 // pick is a near-tie (vol10+regime+asym 4.7% vs vol30+regime+asym 5.0% lower breach on the selection windows).
 // All variants are fitted walk-forward like the shipped model.
+// Update 2026-11-25: with the 47 h and 42 h horizons added (all horizons pooled), no variant meets the 85% coverage
+// bar on the selection windows, so the rule's fallback (lowest lower-band breach rate) decides; it picks the same
+// settings (vol10+regime+asym, 5.2% breach, 79.4% coverage). The earlier horizons' results are unchanged.
 //
 //   Selection windows: DEX-era windows (closing on/after 2026-09-11) that close before 2026-10-20.
 //   Held-out windows:  windows closing on/after 2026-10-20 — not used for the choice.
