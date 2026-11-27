@@ -24,6 +24,8 @@ After=network-online.target
 User=$(id -un)
 WorkingDirectory=$REPO
 Environment=PATH=$PATH
+# Building the DEX trade cache peaks at ~1.6 GB; Node's default heap on a 2 GB machine is ~0.9 GB. Add swap as well.
+Environment=NODE_OPTIONS=--max-old-space-size=3072
 ExecStart=$REPO/scripts/publisher-loop.sh
 Restart=always
 RestartSec=60
