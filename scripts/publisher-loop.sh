@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 INTERVAL="${1:-1800}"
 RETRY=120
 mkdir -p logs
-caffeinate -i -s -w $$ &
+if command -v caffeinate >/dev/null; then caffeinate -i -s -w $$ & fi # macOS only; a server doesn't sleep
 while true; do
   start=$(date +%s)
   LOG="logs/publisher-$(date -u +%Y%m%d).log"
