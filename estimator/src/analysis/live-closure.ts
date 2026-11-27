@@ -27,7 +27,11 @@ const median = (v: number[]) => {
   return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
 };
 
-const rows = [];
+type Row = {
+  symbol: string; round: number; asOf: number; hoursBeforeReopen: number; fair: number; lower: number; upper: number;
+  frozen: number; reopen: number; reopenAt: number; errBps: number; frozenErrBps: number; inBand: boolean; bandWidthPct: number;
+};
+const rows: Row[] = [];
 for (const s of SYMBOLS) {
   const rounds = (JSON.parse(readFileSync(join(RAW, "feeds", `${s}.json`), "utf8")) as { rounds: { answer: string; updatedAt: number }[] }).rounds;
   const frozenRound = rounds.filter((r) => r.updatedAt < w.close).at(-1)!;
