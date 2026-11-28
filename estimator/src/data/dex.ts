@@ -5,7 +5,7 @@
 //  - Aerodrome v2 Sync: reserves (constant-product pools only; Aerodrome stable pools are skipped)
 // Uniswap v2 Swap events carry no post-trade price and no Sync was captured for them, so they are skipped.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
@@ -88,6 +88,14 @@ function chunkFiles(): string[] {
 }
 
 /**
+ * Deletes every trades-* cache in `dexDir` except `keep`. Each capture appends to the newest swap chunk, which changes
+ * the key, so without this a live publisher leaves a ~170 MB copy behind every round and fills the disk.
+ */
+export function pruneTradeCaches(dexDir: string, keep: string) {
+  for (const d of readdirSync(dexDir)) if (d.startsWith("trades-") && d !== keep) rmSync(join(dexDir, d), { recursive: true, force: true });
+}
+
+/**
  * All priced trades per stock, ordered by time. The first call parses every raw chunk (about a minute) and caches
  * the result in data/derived/dex/trades-<key>/, keyed by the chunk files and sizes, the pool lists and this file's
  * source; later calls read the cache.
@@ -122,6 +130,7 @@ export function loadDexTrades(): Record<Symbol, Series<DexTrade>> {
       bySymbol[s]!.sort((a, b) => a.block - b.block || a.i - b.i);
       writeFileSync(join(dir, `${s}.json.gz`), gzipSync(JSON.stringify(bySymbol[s])));
     }
+    pruneTradeCaches(join(DERIVED, "dex"), `trades-${key}`);
   }
   return Object.fromEntries(SYMBOLS.map((s) => [s, new Series(bySymbol[s]!)])) as Record<Symbol, Series<DexTrade>>;
 }
