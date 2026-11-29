@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { D, EXPLORER, SYMBOLS } from "@/lib/chain";
 import { REPO } from "@/lib/site";
+import { Ticker } from "@/components/Ticker";
 
 export const metadata: Metadata = { title: "Developers" };
 
@@ -97,7 +98,7 @@ console.log(Number(answer) / 1e8, new Date(Number(updatedAt) * 1000));`}</code><
               <tbody>
                 {SYMBOLS.map((s) => (
                   <tr key={s}>
-                    <td><b>{s}</b></td>
+                    <td><Ticker s={s} /></td>
                     <td><A a={D[s].prevuLower} /></td><td><A a={D[s].prevuFair} /></td>
                     <td><A a={D[s].officialReplay} /></td><td><A a={D[s].token} /></td>
                   </tr>

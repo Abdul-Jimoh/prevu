@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { nyTime } from "@/lib/market";
 import { usd } from "@/lib/site";
+import { named } from "@/lib/stocks";
 
 /** [asOf, fair, lower, upper] */
 export type Point = [number, number, number, number];
@@ -16,6 +17,7 @@ type Props = {
   height?: number;
   lend?: { shares: number; ltv: number }; // show what each vault would lend at the cursor
   caption?: string;
+  explain?: boolean; // spell out what each mark means, for first-time readers
 };
 
 const GAP = 2 * 3600; // a stretch this long without an estimate is drawn as an outage
@@ -28,7 +30,7 @@ function ticks(lo: number, hi: number, n = 4) {
   return out;
 }
 
-export function ClosureChart({ symbol, points, frozen, close, reopenAt, reopen, height = 380, lend, caption }: Props) {
+export function ClosureChart({ symbol, points, frozen, close, reopenAt, reopen, height = 380, lend, caption, explain }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(0);
   const [i, setI] = useState(points.length - 1);
@@ -78,12 +80,21 @@ export function ClosureChart({ symbol, points, frozen, close, reopenAt, reopen, 
 
   return (
     <figure style={{ margin: 0 }}>
-      <div className="legend" aria-hidden="true">
-        <span><i className="l-frozen" />Official price (frozen)</span>
-        <span><i className="l-fair" />Prevu fair value</span>
-        <span><i className="l-band" />Prevu band</span>
-        {reopen !== undefined && <span><i className="l-dot" />Reopen</span>}
-      </div>
+      {explain ? (
+        <div className="explain" aria-hidden="true">
+          <div><i className="l-frozen" /><b>Official price</b><span>Frozen at the last close. What lenders read today.</span></div>
+          <div><i className="l-fair" /><b>Prevu estimate</b><span>Its best guess at the real value, every 30 minutes.</span></div>
+          <div><i className="l-band" /><b>Safe range</b><span>Where the stock should reopen. Lenders use the bottom edge.</span></div>
+          {reopen !== undefined && <div><i className="l-dot" /><b>Reopen</b><span>The first official price once the market opened.</span></div>}
+        </div>
+      ) : (
+        <div className="legend" aria-hidden="true">
+          <span><i className="l-frozen" />Official price (frozen)</span>
+          <span><i className="l-fair" />Prevu estimate</span>
+          <span><i className="l-band" />Safe range</span>
+          {reopen !== undefined && <span><i className="l-dot" />Reopen</span>}
+        </div>
+      )}
       <div ref={box} className="chart" style={{ height: H }}>
         {w > 0 && (
           <svg viewBox={`0 0 ${w} ${H}`} role="img" aria-label={summary} onPointerMove={onMove} style={{ touchAction: "pan-y" }}>
@@ -116,7 +127,7 @@ export function ClosureChart({ symbol, points, frozen, close, reopenAt, reopen, 
                 {reopen !== undefined && <text x={lx} y={y(reopen) + (reopen > frozen ? -8 : 18)} fill="var(--ink)">Reopen {usd(reopen)}</text>}
               </>
             )}
-            <text x={m.l} y={m.t - 10} fill="var(--mute)">{symbol}</text>
+            <text x={m.l} y={m.t - 10} fill="var(--mute)">{named(symbol)}</text>
             <text x={m.l} y={H - 10} fill="var(--mute)">{narrow ? "Close" : `Close, ${nyTime(close, true)} ET`}</text>
             <text x={x(end)} y={H - 10} textAnchor="end" fill="var(--mute)">
               {reopen !== undefined || end === reopenAt ? (narrow ? "Reopen" : `Reopen, ${nyTime(reopenAt, true)} ET`) : "Now"}
@@ -131,18 +142,26 @@ export function ClosureChart({ symbol, points, frozen, close, reopenAt, reopen, 
         <span className="when">{nyTime(cur[0], true)} ET · {((reopenAt - cur[0]) / 3600).toFixed(1)} h before reopen</span>
       </div>
       <div className="readcells">
-        <div><small>Official feed shows</small><b>{usd(frozen)}</b></div>
-        <div><small>Prevu fair value</small><b>{usd(cur[1])}</b></div>
-        <div><small>Prevu band</small><b>{usd(cur[2])} – {usd(cur[3])}</b></div>
-        <div><small>{reopen !== undefined ? "Opened at" : "Gap vs frozen"}</small><b>{reopen !== undefined ? usd(reopen) : `${(((cur[1] - frozen) / frozen) * 100).toFixed(2)}%`}</b></div>
+        <div><small>Official price</small><b>{usd(frozen)}</b></div>
+        <div><small>Prevu estimate</small><b>{usd(cur[1])}</b></div>
+        <div><small>Safe range</small><b>{usd(cur[2])} – {usd(cur[3])}</b></div>
+        <div><small>{reopen !== undefined ? "Reopened at" : "Estimate vs official"}</small><b>{reopen !== undefined ? usd(reopen) : `${cur[1] >= frozen ? "+" : ""}${(((cur[1] - frozen) / frozen) * 100).toFixed(2)}%`}</b></div>
         {lend && (
           <>
-            <div><small>Frozen-price vault lends on {lend.shares} shares</small><b>${usd(frozen * lend.shares * lend.ltv, 0)}</b></div>
-            <div><small>Prevu vault lends on {lend.shares} shares</small><b>${usd(cur[2] * lend.shares * lend.ltv, 0)}</b></div>
-            {reopen !== undefined && <div><small>Safe at the reopen price</small><b>${usd(reopen * lend.shares * lend.ltv, 0)}</b></div>}
+            <div><small>Lent on {lend.shares} shares, official price</small><b>${usd(frozen * lend.shares * lend.ltv, 0)}</b></div>
+            <div><small>Lent on {lend.shares} shares, Prevu</small><b>${usd(cur[2] * lend.shares * lend.ltv, 0)}</b></div>
           </>
         )}
       </div>
+      {reopen !== undefined && (
+        <p className="verdict" aria-live="polite">
+          {(() => {
+            const off = (v: number) => Math.abs(((v - reopen) / reopen) * 100).toFixed(2);
+            const inside = reopen >= cur[2] && reopen <= cur[3];
+            return `At this moment the official price was ${off(frozen)}% away from where ${symbol} reopened; Prevu's estimate was ${off(cur[1])}% away, and the reopen landed ${inside ? "inside" : "outside"} its safe range.`;
+          })()}
+        </p>
+      )}
       {caption && <figcaption className="note">{caption}</figcaption>}
     </figure>
   );

@@ -1,12 +1,29 @@
 import Link from "next/link";
 import { ClosureChart } from "@/components/ClosureChart";
 import { MarketReadout } from "@/components/MarketReadout";
+import { Reveal } from "@/components/Reveal";
 import { VaultLive } from "@/components/VaultLive";
-import { BACKTEST, bt, lenderAt, THANKSGIVING as T, unix } from "@/lib/data";
+import { Weekend } from "@/components/Weekend";
+import { BACKTEST, lenderAt, THANKSGIVING as T, unix } from "@/lib/data";
 import { pct } from "@/lib/site";
 
-const cov = BACKTEST.byHoursBeforeReopen.map((r) => r.coveragePct);
 const l24 = lenderAt(24);
+const cov = BACKTEST.byHoursBeforeReopen.map((r) => r.coveragePct);
+
+function Chapter({ no, title, intro, children }: { no: string; title: string; intro: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="section pad">
+      <Reveal className="wrap chapter">
+        <div className="rail">
+          <span className="no">{no}</span>
+          <h2>{title}</h2>
+          <p>{intro}</p>
+        </div>
+        <div>{children}</div>
+      </Reveal>
+    </section>
+  );
+}
 
 export default function Home() {
   return (
@@ -18,9 +35,8 @@ export default function Home() {
             <div>
               <h1>What a tokenized stock is worth while Wall Street is closed.</h1>
               <p className="lede">
-                Base&apos;s tokenized stocks trade around the clock, but their official prices stop every Friday night. Prevu
-                publishes a fair value with a safe lower band all weekend and through holidays, so lending apps can keep
-                accepting stocks as collateral.
+                Stock tokens on Base trade all weekend, but their official prices stop on Friday night. Prevu estimates the real
+                value until Monday, with a safe range lenders can rely on.
               </p>
               <div className="row-btns">
                 <Link className="btn" href="/live/">See today&apos;s estimates</Link>
@@ -32,125 +48,92 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="pad">
-        <div className="wrap">
+      <Chapter no="01" title="The problem" intro="A frozen price looks safe. Over a bad weekend it costs a lender real money. Switch between the two apps to see why.">
+        <Weekend />
+      </Chapter>
+
+      <Chapter no="02" title="How Prevu fixes it" intro="While the US market is shut, Prevu watches the markets that keep trading and publishes its estimate on Base every 30 minutes.">
+        <div className="pipe">
+          <div className="node">
+            <span className="k">Still trading</span>
+            <ul>
+              <li>The token on Base exchanges</li>
+              <li>24/7 futures on the same stock</li>
+              <li>Friday&apos;s official close</li>
+            </ul>
+          </div>
+          <span className="arrow" aria-hidden="true" />
+          <div className="node core">
+            <span className="k">Prevu</span>
+            <h3>An estimate and a safe range</h3>
+            <p>Each source counts by how accurate it has been. The range widens the longer the market is shut.</p>
+          </div>
+          <span className="arrow" aria-hidden="true" />
+          <div className="node">
+            <span className="k">On Base</span>
+            <h3>A price feed</h3>
+            <p>Official price while the market is open; the bottom of the safe range while it is closed.</p>
+          </div>
+          <span className="arrow" aria-hidden="true" />
+          <div className="node">
+            <span className="k">Lending apps</span>
+            <h3>Keep lending, safely</h3>
+            <p>No stale price to exploit. With no fresh estimate the feed stops instead of guessing.</p>
+          </div>
+        </div>
+      </Chapter>
+
+      <section className="section pad">
+        <Reveal className="wrap">
+          <div className="chapter" style={{ marginBottom: 28 }}>
+            <div className="rail">
+              <span className="no">03</span>
+              <h2>One real weekend, replayed</h2>
+            </div>
+            <p className="lede" style={{ alignSelf: "end" }}>
+              Sandisk (SNDK) over Thanksgiving 2026: every estimate Prevu published live, against the price lenders were reading. Drag
+              across the chart to move through the closure.
+            </p>
+          </div>
           <ClosureChart
-            symbol="SNDK" points={T.series.SNDK!} frozen={T.frozen.SNDK!} reopen={T.reopen.SNDK}
-            close={unix(T.closure.close)} reopenAt={unix(T.closure.reopen)} lend={{ shares: 10, ltv: 0.7 }}
-            caption="SNDK over Thanksgiving 2026: every estimate Prevu published live on Base Sepolia, and the first official price after the reopen. Drag or hover to replay it. The hatched stretch is a publisher outage (the machine running it slept); the publisher now runs on a server."
+            symbol="SNDK" points={T.series.SNDK!} frozen={T.frozen.SNDK!} reopen={T.reopen.SNDK} explain
+            close={unix(T.closure.close)} reopenAt={unix(T.closure.reopen)}
+            caption="The hatched stretch is a publisher outage: the computer running it slept. It now runs on a server. All ten stocks are on the Proof page."
           />
-          <div className="stats" style={{ marginTop: 26 }}>
-            <div><b className="num">{T.overall.estimates}</b><span>estimates published live over Thanksgiving</span></div>
-            <div><b className="num">{T.overall.inBandPct}%</b><span>of them held the reopen price inside the band</span></div>
-            <div><b className="num">{(T.overall.medianAbsErrBps / 100).toFixed(2)}%</b><span>typical error, Prevu</span></div>
-            <div><b className="num">{(T.overall.medianAbsFrozenErrBps / 100).toFixed(2)}%</b><span>typical error, frozen official price</span></div>
+          <div className="stats" style={{ marginTop: 30 }}>
+            <div><b className="num">{T.overall.estimates}</b><span>estimates published live over the holiday, across 10 stocks</span></div>
+            <div><b className="num">{T.overall.inBandPct}%</b><span>had the reopen price inside their safe range</span></div>
+            <div><b className="num">{(T.overall.medianAbsErrBps / 100).toFixed(2)}%</b><span>typical distance from the reopen, Prevu</span></div>
+            <div><b className="num">{(T.overall.medianAbsFrozenErrBps / 100).toFixed(2)}%</b><span>typical distance from the reopen, official price</span></div>
           </div>
-          <p className="note">Ten stocks over one quiet holiday is a small sample. The longer test, {BACKTEST.closures} closures since August, is on <Link href="/proof/">Proof</Link>.</p>
-        </div>
+        </Reveal>
       </section>
 
-      <section className="section pad">
-        <div className="wrap">
-          <span className="tag">S.01 The problem</span>
-          <h2>The price stops. The token doesn&apos;t.</h2>
-          <p className="lede">
-            Each stock token has an official Chainlink price that follows the US market: it updates on weekdays and holds
-            Friday&apos;s close all weekend. The token itself keeps trading on Base. A lending app that reads the frozen price
-            can be gamed, and it can&apos;t act when the real value falls.
-          </p>
-          <p>Ada runs a lending app that lends 70% of a stock&apos;s value. Bob is a borrower. Here is one bad weekend.</p>
-          <div className="story">
-            <div className="beat head"><div /><div>Ada&apos;s app reads the official price</div><div>Ada&apos;s app reads Prevu</div></div>
-            <div className="beat">
-              <div className="day">Friday</div>
-              <div>The stock closes at $100. The official price stops there.</div>
-              <div>Same. Prevu starts publishing estimates.</div>
-            </div>
-            <div className="beat">
-              <div className="day">Saturday</div>
-              <div className="bad">Bad news. The token trades at $60 on Base, but the app still sees $100. Bob buys 10 tokens for $600, borrows $700 against them, and walks away.</div>
-              <div className="good">Prevu reads the markets that are open: fair value about $60, lower band $57. On 10 tokens Bob can borrow at most $399.</div>
-            </div>
-            <div className="beat">
-              <div className="day">Earlier loans</div>
-              <div className="bad">Loans made on Friday still look healthy, so nobody can liquidate them until Monday.</div>
-              <div className="good">Loans pushed past the limit can be liquidated on Saturday, while there is still collateral to cover them.</div>
-            </div>
-            <div className="beat">
-              <div className="day">Monday</div>
-              <div className="bad">The market opens at $60. Ada holds $600 of collateral against Bob&apos;s $700 loan: a $100 loss for every 10 tokens.</div>
-              <div className="good">$600 of collateral against a $399 loan. Nothing lost.</div>
-            </div>
-          </div>
-          <p className="note">An illustration with round numbers. Real weekend moves are usually smaller; the measured ones are on Proof.</p>
-        </div>
-      </section>
+      <Chapter no="04" title="Live right now" intro="Two demo lending vaults on Base Sepolia accept a test Strategy (MSTR) token. Same code, same 70% limit. One reads the official price, the other reads Prevu.">
+        <VaultLive />
+        <p className="bridge"><Link href="/live/">See all ten stocks live →</Link></p>
+      </Chapter>
 
-      <section className="section pad">
-        <div className="wrap">
-          <span className="tag">S.02 How it works</span>
-          <h2>Watch what&apos;s still trading, estimate, publish</h2>
-          <div className="cols">
-            <div>
-              <span className="step">01</span>
-              <h3>Watch the markets that stay open</h3>
-              <p className="mute">The token&apos;s own swaps on Base DEXs, the same stock&apos;s 24/7 perpetual future on trade.xyz (Hyperliquid), and Friday&apos;s official close.</p>
-            </div>
-            <div>
-              <span className="step">02</span>
-              <h3>Estimate a fair value and a band</h3>
-              <p className="mute">Each source counts by how accurate it was on past weekends. The band widens the longer the market is shut and when sources disagree, and is tuned to hold the reopen about 90% of the time.</p>
-            </div>
-            <div>
-              <span className="step">03</span>
-              <h3>Publish to Base every 30 minutes</h3>
-              <p className="mute">A Chainlink-compatible feed gives lenders the official price while the market is open and Prevu&apos;s lower band while it is closed. With no fresh estimate it refuses to answer instead of serving a stale price.</p>
-            </div>
-          </div>
+      <Chapter no="05" title="Tested on every weekend so far" intro={`${BACKTEST.closures} weekends and holidays since the tokens launched, 10 stocks. Each estimate used only data available at the time.`}>
+        <h3 style={{ marginBottom: 14 }}>How often a lender would have valued collateral above where the stock reopened</h3>
+        <div className="bars">
+          <div><span className="lbl">Official price<small>what lenders read today</small></span><span className="track"><span className="fill" style={{ width: `${l24.frozen.overValuedPct}%`, display: "block" }} /></span><span className="v">{pct(l24.frozen.overValuedPct, 0)}</span></div>
+          <div><span className="lbl">Fixed weekend discount<small>learned from past weekends</small></span><span className="track"><span className="fill" style={{ width: `${l24.haircut.overValuedPct}%`, display: "block" }} /></span><span className="v">{pct(l24.haircut.overValuedPct, 0)}</span></div>
+          <div><span className="lbl">Prevu&apos;s safe range<small>its bottom edge</small></span><span className="track"><span className="fill us" style={{ width: `${l24.prevu.overValuedPct}%`, display: "block" }} /></span><span className="v">{pct(l24.prevu.overValuedPct, 0)}</span></div>
         </div>
-      </section>
+        <p className="note">Measured 24 hours before each reopen. The reopen landed inside Prevu&apos;s range {Math.round(Math.min(...cov))}–{Math.round(Math.max(...cov))}% of the time, depending on how far out. The cost: Prevu lends about one percentage point less than the fixed discount.</p>
+        <p className="bridge"><Link href="/proof/">All the results, misses included →</Link></p>
+      </Chapter>
 
-      <section className="section pad">
-        <div className="wrap">
-          <span className="tag live">S.03 Right now, on Base Sepolia</span>
-          <h2>Two vaults, one difference</h2>
-          <p className="lede">Two demo lending vaults accept a test MSTR token. One reads the official feed, the other reads Prevu. Pick a deposit size and see what each would lend.</p>
-          <VaultLive />
+      <Chapter no="06" title="Change one address" intro="Prevu's feed speaks the Chainlink interface lending apps already use. Swap the address; nothing else changes.">
+        <div className="diff" aria-label="Code change: replace the official feed address with Prevu's">
+          <div className="c pad1">{"// your lending contract"}</div>
+          <div className="del">{"- AggregatorV3Interface feed = AggregatorV3Interface(OFFICIAL_MSTR_FEED);"}</div>
+          <div className="add">{"+ AggregatorV3Interface feed = AggregatorV3Interface(PREVU_MSTR_FEED);"}</div>
+          <div className="pad2">{"  (, int256 price,, uint256 updatedAt,) = feed.latestRoundData();"}</div>
         </div>
-      </section>
-
-      <section className="section pad">
-        <div className="wrap">
-          <span className="tag">S.04 Proof</span>
-          <h2>Tested on every closure since the tokens launched</h2>
-          <p className="lede">
-            {BACKTEST.closures} weekends and holidays, {BACKTEST.stocks} stocks, each estimate made only from data available at the time and scored
-            against the first official price after the reopen.
-          </p>
-          <div className="stats" style={{ marginTop: 22 }}>
-            <div><b className="num">{pct(l24.prevu.overValuedPct, 0)}</b><span>of collateral valuations sat above the reopen with Prevu&apos;s lower band, 24 h out. With the frozen price: {pct(l24.frozen.overValuedPct, 0)}.</span></div>
-            <div><b className="num">{(bt(1).prevuMedianBps / 100).toFixed(2)}%</b><span>typical error one hour before the reopen. The frozen price: {(bt(1).frozenMedianBps / 100).toFixed(2)}%.</span></div>
-            <div><b className="num">{Math.round(Math.min(...cov))}–{Math.round(Math.max(...cov))}%</b><span>of reopens inside the band, by hours before the reopen</span></div>
-            <div><b className="num">{pct(bt(24).closerPct, 0)}</b><span>of estimates closer than the frozen price, 24 h out</span></div>
-          </div>
-          <div className="row-btns"><Link className="btn ghost" href="/proof/">Read the full results, misses included</Link></div>
-        </div>
-      </section>
-
-      <section className="section pad">
-        <div className="wrap">
-          <span className="tag">S.05 For lending apps</span>
-          <h2>Change one address</h2>
-          <p className="lede">Prevu&apos;s feed speaks the same Chainlink interface lenders already read. Point your collateral price at it; nothing else changes.</p>
-          <pre><code>{`// before: the official feed, frozen all weekend
-AggregatorV3Interface feed = AggregatorV3Interface(OFFICIAL_MSTR_FEED);
-// after: official while the market is open, Prevu's lower band while it is closed
-AggregatorV3Interface feed = AggregatorV3Interface(PREVU_MSTR_LOWER);
-
-(, int256 price,, uint256 updatedAt,) = feed.latestRoundData();`}</code></pre>
-          <div className="row-btns"><Link className="btn" href="/developers/">Developer guide and addresses</Link></div>
-        </div>
-      </section>
+        <div className="row-btns"><Link className="btn" href="/developers/">Developer guide and addresses</Link></div>
+      </Chapter>
     </>
   );
 }

@@ -6,6 +6,8 @@ import { D, EXPLORER, history, snapshot, SYMBOLS, type Snapshot, type Sym } from
 import { closureName, LIVE, unix } from "@/lib/data";
 import { marketAt, nyTime } from "@/lib/market";
 import { usd } from "@/lib/site";
+import { named } from "@/lib/stocks";
+import { Ticker } from "./Ticker";
 
 const MAX_AGE = 3 * 3600; // the feed refuses an estimate older than this
 
@@ -53,10 +55,10 @@ export function LiveBoard() {
             <tr>
               <th>Stock</th>
               <th className="n">Official feed</th>
-              <th className="n">Prevu fair</th>
-              <th className="n">Lower band</th>
-              <th className="n">Upper band</th>
-              <th className="n">Fair vs official</th>
+              <th className="n">Prevu estimate</th>
+              <th className="n">Safe range, low</th>
+              <th className="n">Safe range, high</th>
+              <th className="n">Estimate vs official</th>
               <th>Estimated</th>
               <th>Lenders read</th>
             </tr>
@@ -68,7 +70,7 @@ export function LiveBoard() {
             {rows.map((r) => (
               <tr key={r.symbol} className="pick" aria-selected={sel === r.symbol} tabIndex={0}
                 onClick={() => setSel(r.symbol)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setSel(r.symbol))}>
-                <td><b>{r.symbol}</b></td>
+                <td><Ticker s={r.symbol} /></td>
                 <td className="n">{usd(r.official)}</td>
                 <td className="n" style={{ color: closed ? undefined : "var(--mute)" }}>{usd(r.fair)}</td>
                 <td className="n" style={{ color: closed ? "var(--band-ink)" : "var(--mute)" }}>{usd(r.lower)}</td>
@@ -77,7 +79,7 @@ export function LiveBoard() {
                 <td className="mute small">{now !== null ? ago(now - r.asOf) : ""}</td>
                 <td>
                   {closed
-                    ? r.fresh ? <span className="status on">Prevu lower band</span> : <span className="status off">Nothing: feed halts</span>
+                    ? r.fresh ? <span className="status on">Prevu, low end of range</span> : <span className="status off">Nothing: feed halts</span>
                     : <span className="status">Official price</span>}
                 </td>
               </tr>
@@ -87,14 +89,14 @@ export function LiveBoard() {
       </div>
       <p className="note">
         {closed
-          ? `Market closed until ${nyTime(closed.reopen, true)} ET. The official feed is frozen at Friday's close; lenders on Prevu's feed read the lower band. Estimates older than 3 hours are refused, so a stale estimate can't be used either. Select a stock to see its closure so far.`
+          ? `Market closed until ${nyTime(closed.reopen, true)} ET. The official feed is frozen at Friday's close; lenders on Prevu's feed read the low end of its safe range. Estimates older than 3 hours are refused, so a stale estimate can't be used either. Select a stock to see its closure so far.`
           : "Market open: Prevu's feed passes the official price straight through. The Prevu columns show the last estimate of the most recent closure."}
       </p>
 
       <div style={{ marginTop: 34 }}>
         {closed && row && hist && hist.length > 0 && (
           <>
-            <h3>{sel} this closure, live</h3>
+            <h3>{named(sel)} this closure, live</h3>
             <ClosureChart symbol={sel} points={hist} frozen={row.official} close={closed.close} reopenAt={closed.reopen}
               caption={`Every estimate published on-chain for ${sel} since the close, read from the Prevu oracle on Base Sepolia.`} />
           </>
@@ -102,7 +104,7 @@ export function LiveBoard() {
         {closed && row && hist === null && <p className="mute">Reading {sel}&apos;s estimates…</p>}
         {!closed && latestScored && latestScored.series[sel] && (
           <>
-            <h3>{sel} over the last scored closure, {closureName(latestScored)}</h3>
+            <h3>{named(sel)} over the last scored closure, {closureName(latestScored)}</h3>
             <ClosureChart symbol={sel} points={latestScored.series[sel]!} frozen={latestScored.frozen[sel]!} reopen={latestScored.reopen[sel]}
               close={unix(latestScored.closure.close)} reopenAt={unix(latestScored.closure.reopen)}
               caption="Every estimate published live during the closure, with the first official price after the reopen." />
@@ -118,7 +120,7 @@ export function LiveBoard() {
             <tbody>
               {SYMBOLS.map((s) => (
                 <tr key={s}>
-                  <td>{s}</td>
+                  <td><Ticker s={s} /></td>
                   <td><a className="addr" href={`${EXPLORER}/address/${D[s].prevuLower}#readContract`}>{D[s].prevuLower}</a></td>
                   <td><a className="addr" href={`${EXPLORER}/address/${D[s].officialReplay}#readContract`}>{D[s].officialReplay}</a></td>
                 </tr>

@@ -12,8 +12,7 @@ export function Nav() {
     <nav className="nav pad" aria-label="Main">
       {LINKS.map(([href, label]) => (
         <Link key={href} href={href} aria-current={norm(path) === href ? "page" : undefined}>
-          {href === "/" && <span className="markwrap"><Mark size={16} /></span>}
-          {label}
+          {href === "/" ? <span className="home"><Mark size={18} /><span className="sr">{label}</span></span> : label}
         </Link>
       ))}
     </nav>

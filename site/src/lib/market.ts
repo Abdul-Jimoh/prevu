@@ -28,4 +28,4 @@ export const nyTime = (t: number, withDay = false) =>
   }).format(new Date(t * 1000));
 
 /** Theme script run before first paint: night while the market is closed, unless the reader picked one. */
-export const THEME_SCRIPT = `(()=>{try{var p=localStorage.getItem("prevu-theme");var t=Date.now()/1e3,w=${JSON.stringify(windows)};var c=w.some(function(x){return t>=x[0]&&t<x[1]});document.documentElement.dataset.theme=p==="day"||p==="night"?p:(c?"night":"day");document.documentElement.dataset.market=c?"closed":"open"}catch(e){}})()`;
+export const THEME_SCRIPT = `(()=>{try{var p=localStorage.getItem("prevu-theme");var t=Date.now()/1e3,w=${JSON.stringify(windows)};var c=w.some(function(x){return t>=x[0]&&t<x[1]});document.documentElement.dataset.theme=p==="day"||p==="night"?p:(c?"night":"day");document.documentElement.dataset.market=c?"closed":"open";document.documentElement.classList.add("js")}catch(e){}})()`;

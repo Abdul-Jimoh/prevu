@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { ClosureChart } from "./ClosureChart";
 import { unix, type LiveClosure } from "@/lib/data";
+import { named } from "@/lib/stocks";
 
 export function ClosurePicker({ c, start = "SNDK" }: { c: LiveClosure; start?: string }) {
   const syms = Object.keys(c.series).filter((s) => c.series[s]!.length);
@@ -14,7 +15,7 @@ export function ClosurePicker({ c, start = "SNDK" }: { c: LiveClosure; start?: s
       </div>
       <ClosureChart symbol={s} points={c.series[s]!} frozen={c.frozen[s]!} reopen={c.reopen[s]} close={unix(c.closure.close)} reopenAt={unix(c.closure.reopen)} height={320} />
       <p className="note">
-        {s}: {st.estimates} estimates, {st.inBandPct}% held the reopen inside the band, {st.beatFrozenPct}% were closer than the frozen price;
+        {named(s)}: {st.estimates} estimates, {st.inBandPct}% had the reopen inside the safe range, {st.beatFrozenPct}% were closer than the frozen price;
         typical error {(st.medianAbsErrBps / 100).toFixed(2)}% against {(st.medianAbsFrozenErrBps / 100).toFixed(2)}% for the frozen price.
       </p>
     </div>
