@@ -107,14 +107,20 @@ export async function replayRounds(c: Clients, d: Deployment, since: number, bat
 
 
 /** Publishes each estimate unless the oracle already has one at or after its time. */
-export async function publishEstimates(c: Clients, d: Deployment, estimates: LiveEstimate[]) {
+export async function publishEstimates(c: Clients, d: Deployment, estimates: LiveEstimate[], retryDelayMs = 5000) {
   const out: { symbol: Symbol; status: string; hash?: string }[] = [];
   for (const e of estimates) {
-    // One stock's failure (RPC error, revert) must not stop the others.
-    try {
-      out.push(await publishOne(c, d, e));
-    } catch (err) {
-      out.push({ symbol: e.symbol, status: `failed: ${(err instanceof Error ? err.message : String(err)).split("\n")[0]}` });
+    // One stock's failure (RPC error, revert) must not stop the others. Public RPCs drop ~3% of requests, so try
+    // twice; publishOne skips an estimate the oracle already has, so a retry after a lost receipt is harmless.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        out.push(await publishOne(c, d, e));
+        break;
+      } catch (err) {
+        if (attempt < 2) { await new Promise((r) => setTimeout(r, retryDelayMs)); continue; }
+        out.push({ symbol: e.symbol, status: `failed: ${(err instanceof Error ? err.message : String(err)).split("\n")[0]}` });
+        break;
+      }
     }
   }
   return out;

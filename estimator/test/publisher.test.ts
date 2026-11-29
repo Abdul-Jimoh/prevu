@@ -74,11 +74,30 @@ describe("publisher guards", () => {
     const wallet = { writeContract: async (r: { args: [string] }) => { sent.push(r.args[0]); return "0xhash"; } };
     const c = { pub, wallet, chain: {}, account: tok(5), signer: {} } as never;
     const est = (symbol: string, asOf: number) => ({ symbol, asOf, estimate: { fair: 100, lower: 99, upper: 101 } }) as never;
-    const out = await publishEstimates(c, d, [est("AAPL", 1500), est("TSLA", 2000), est("MSFT", 2500), est("NVDA", 2500)]);
+    const out = await publishEstimates(c, d, [est("AAPL", 1500), est("TSLA", 2000), est("MSFT", 2500), est("NVDA", 2500)], 0);
     expect(out.map((o) => o.status)).toEqual([
       "skipped: oracle already has a newer estimate", "skipped: oracle already has a newer estimate",
       "failed: MSFT reverted", "published",
     ]);
     expect(sent).toEqual([tok(3)]);
+  });
+
+  it("retries a publish once after a dropped request", async () => {
+    const { publishEstimates } = await import("../src/publisher/chain.js");
+    const tok = (n: number) => `0x${String(n).padStart(40, "0")}` as `0x${string}`;
+    let calls = 0;
+    const pub = {
+      readContract: async () => [tok(7), 0n],
+      simulateContract: async ({ args }: { args: [string] }) => {
+        if (calls++ === 0) throw new Error("HTTP request failed.");
+        return { request: { args } };
+      },
+      waitForTransactionReceipt: async () => ({ status: "success", gasUsed: 1n }),
+    };
+    const c = { pub, wallet: { writeContract: async () => "0xhash" }, chain: {}, account: tok(5), signer: {} } as never;
+    const out = await publishEstimates(c, { oracle: tok(99), AAPL: { token: tok(1) } } as never,
+      [{ symbol: "AAPL", asOf: 1, estimate: { fair: 100, lower: 99, upper: 101 } } as never], 0);
+    expect(out.map((o) => o.status)).toEqual(["published"]);
+    expect(calls).toBe(2);
   });
 });
