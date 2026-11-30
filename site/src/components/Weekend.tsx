@@ -11,7 +11,7 @@ const DAYS: Record<Mode, { when: string; text: string; seen: number; loan: numbe
   ],
   prevu: [
     { when: "Friday 4 pm", text: "The stock closes at $100. Prevu starts publishing estimates every 30 minutes.", seen: 1000, loan: 0 },
-    { when: "Saturday", text: "The token falls to $60. Prevu sees it on the markets that are open; its safe range starts at $57. Bob can borrow at most $399.", seen: 570, loan: 399 },
+    { when: "Saturday", text: "The token falls to $60. Prevu sees it on the markets that are open, and its safe value never sits above the token's own price: say $57. Bob can borrow at most $399.", seen: 570, loan: 399 },
     { when: "Monday open", text: "The market opens at $60. The app holds $600 of tokens against a $399 loan.", seen: 600, loan: 399 },
   ],
 };

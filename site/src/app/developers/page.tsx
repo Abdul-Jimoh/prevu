@@ -73,6 +73,7 @@ console.log(Number(answer) / 1e8, new Date(Number(updatedAt) * 1000));`}</code><
           <div className="rows" style={{ marginTop: 26 }}>
             <div><span>Who decides &ldquo;closed&rdquo;</span><span>The oracle holds the NYSE calendar of closures on-chain, so a publisher outage can&apos;t make a closed market look open, or the reverse.</span></div>
             <div><span>Lower or fair</span><span>Use the lower-band feed to value collateral: it is below the reopen about 95% of the time. The fair-value feed suits display and accounting.</span></div>
+            <div><span>Liquidations</span><span>The safe value is low on purpose, so a vault that liquidates on it will close some loans the reopen would have left healthy. Use it to cap new borrowing; for liquidations, consider a wider margin on weekends, or the fair-value feed together with a check that the two feeds aren&apos;t far apart.</span></div>
             <div><span>Decimals</span><span>8, the same as the official stock feeds. Values are total-return, like the official feeds.</span></div>
             <div><span>Full estimate</span><span>For the fair value, both band edges, the regime and the official feed&apos;s staleness in one call, read the oracle&apos;s latest function with the token address.</span></div>
             <div><span>History</span><span>Every Prevu round stays readable through getRoundData and the oracle&apos;s estimate function, so a liquidation can be audited later.</span></div>

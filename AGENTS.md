@@ -17,7 +17,7 @@ A map of this repository for coding agents and new contributors. pnpm workspace 
 | `estimator/src/data/` | Loaders for recorded data: Chainlink rounds (`feeds.ts`), Base DEX swaps (`dex.ts`), Hyperliquid candles (`hl.ts`), the NYSE calendar (`calendar.ts`), token addresses and paths (`paths.ts`). |
 | `estimator/src/model/` | The estimator: `signals.ts` (per-source signals, DEX bias correction), `prevu.ts` (weighting, fair value, band). |
 | `estimator/src/backtest/` | Walk-forward harness over every recorded closure; `run.ts` writes `estimator/results/backtest.json`. |
-| `estimator/src/analysis/` | `lender.ts` (frozen vs fixed discount vs Prevu, writes `results/lender.json`), `live-closure.ts` (scores one live closure from on-chain estimates, writes `results/live-<label>.json`), `site-data.ts` (copies results into `site/src/data/`), plus research scripts. |
+| `estimator/src/analysis/` | `lender.ts` (frozen vs two fixed discounts vs Prevu, writes `results/lender.json`), `band-variants.ts` (the band settings rule), `live-closure.ts` (scores one live closure from on-chain estimates, writes `results/live-<label>.json`), `site-data.ts` (copies results into `site/src/data/`), plus research scripts. |
 | `estimator/src/publisher/` | `cli.ts` (commands: estimate, sync windows, replay official rounds, publish), `live.ts` (builds estimates for now), `chain.ts` (viem client; skips estimates already on-chain, retries a dropped post once). |
 | `estimator/test/` | Vitest tests. |
 | `estimator/results/` | Committed outputs of the backtest, lender analysis and live scoring. |

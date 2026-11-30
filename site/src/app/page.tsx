@@ -8,7 +8,9 @@ import { BACKTEST, lenderAt, LIVE } from "@/lib/data";
 import { pct } from "@/lib/site";
 
 const l24 = lenderAt(24);
-const cov = BACKTEST.byHoursBeforeReopen.map((r) => r.coveragePct);
+const l12 = lenderAt(12);
+const l1 = lenderAt(1);
+const cov = BACKTEST.trained.byHoursBeforeReopen.map((r) => r.coveragePct);
 
 function Chapter({ no, title, intro, children }: { no: string; title: string; intro: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -36,9 +38,7 @@ export default function Home() {
               <h1>A safe price for tokenized stocks while Wall Street is closed.</h1>
               <p className="lede">
                 Stock tokens on Base trade all weekend, but their official prices stop on Friday night. Every 30 minutes until the
-                reopen, Prevu publishes a safe value: what a lender can count each token as worth. Tested on every closure since the
-                tokens launched, it over-valued collateral {pct(l24.prevu.overValuedPct, 0)} of the time a day before the reopen; the frozen
-                price did {pct(l24.frozen.overValuedPct, 0)} of the time.
+                reopen, Prevu publishes a safe value lenders can count each token at, and stops rather than guess.
               </p>
               <div className="row-btns">
                 <Link className="btn" href="/live/">See today&apos;s estimates</Link>
@@ -114,12 +114,23 @@ export default function Home() {
 
       <Chapter no="05" title="Tested on every weekend so far" intro={`${BACKTEST.closures} weekends and holidays since the tokens launched, 10 stocks. Each estimate used only data available at the time.`}>
         <h3 style={{ marginBottom: 14 }}>How often a lender would have valued collateral above where the stock reopened</h3>
-        <div className="bars">
-          <div><span className="lbl">Official price<small>what lenders read today</small></span><span className="track"><span className="fill" style={{ width: `${l24.frozen.overValuedPct}%`, display: "block" }} /></span><span className="v">{pct(l24.frozen.overValuedPct, 0)}</span></div>
-          <div><span className="lbl">Fixed weekend discount<small>learned from past weekends</small></span><span className="track"><span className="fill" style={{ width: `${l24.haircut.overValuedPct}%`, display: "block" }} /></span><span className="v">{pct(l24.haircut.overValuedPct, 0)}</span></div>
-          <div><span className="lbl">Prevu&apos;s safe value<small>the bottom of its safe range</small></span><span className="track"><span className="fill us" style={{ width: `${l24.prevu.overValuedPct}%`, display: "block" }} /></span><span className="v">{pct(l24.prevu.overValuedPct, 0)}</span></div>
-        </div>
-        <p className="note">Measured 24 hours before each reopen. The reopen landed inside Prevu&apos;s range {Math.round(Math.min(...cov))}–{Math.round(Math.max(...cov))}% of the time, depending on how far out. The cost: Prevu lends about one percentage point less than the fixed discount.</p>
+        {[{ l: l24, t: "A day before the reopen" }, { l: l12, t: "12 hours before the reopen" }].map(({ l, t }) => (
+          <div key={t} style={{ marginBottom: 22 }}>
+            <p className="note" style={{ margin: "0 0 8px" }}>{t}</p>
+            <div className="bars">
+              <div><span className="lbl">Official price<small>what lenders read today</small></span><span className="track"><span className="fill" style={{ width: `${l.frozen.overValuedPct}%`, display: "block" }} /></span><span className="v">{pct(l.frozen.overValuedPct, 1)}</span></div>
+              <div><span className="lbl">Strict weekend discount<small>learned from past weekends; lends about as much as Prevu</small></span><span className="track"><span className="fill" style={{ width: `${l.strict.overValuedPct}%`, display: "block" }} /></span><span className="v">{pct(l.strict.overValuedPct, 1)}</span></div>
+              <div><span className="lbl">Prevu&apos;s safe value<small>the bottom of its safe range</small></span><span className="track"><span className="fill us" style={{ width: `${l.prevu.overValuedPct}%`, display: "block" }} /></span><span className="v">{pct(l.prevu.overValuedPct, 1)}</span></div>
+            </div>
+          </div>
+        ))}
+        <p className="note">
+          A day or more out, Prevu is about as safe as a strict fixed discount and lends slightly more ({pct(l24.prevu.meanCreditPct, 1)} of
+          the reopen value against {pct(l24.strict.meanCreditPct, 1)}). Its edge is the run-up to the reopen: from 12 hours out it
+          over-values less often and still lends more, and an hour out it didn&apos;t over-value once ({pct(l1.prevu.overValuedPct, 0)} against{" "}
+          {pct(l1.strict.overValuedPct, 1)}). Once its band was fitted, the reopen landed inside Prevu&apos;s range {Math.round(Math.min(...cov))}–{Math.round(Math.max(...cov))}% of
+          the time, against a 90% target.
+        </p>
         <p className="bridge"><Link href="/proof/">All the results, misses included →</Link></p>
       </Chapter>
 

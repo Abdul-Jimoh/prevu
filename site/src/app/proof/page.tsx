@@ -8,6 +8,33 @@ export const metadata: Metadata = { title: "Proof" };
 
 const day = (t: number) => new Date(t * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
 const B = BACKTEST.byHoursBeforeReopen;
+const T = BACKTEST.trained.byHoursBeforeReopen;
+type Row = (typeof B)[number];
+
+function BacktestTable({ rows }: { rows: Row[] }) {
+  return (
+    <div className="tablewrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Before the reopen</th><th className="n">Typical error, Prevu</th><th className="n">Typical error, frozen</th>
+            <th className="n">Prevu closer</th><th className="n">Reopen inside band</th><th className="n">Reopen below safe value</th><th className="n">Band width</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.h}>
+              <td>{hLabel(r.h)}</td>
+              <td className="n">{f2(r.prevuMedianBps)}%</td><td className="n">{f2(r.frozenMedianBps)}%</td>
+              <td className="n">{Math.round(r.closerPct)}%</td><td className="n">{r.coveragePct.toFixed(1)}%</td>
+              <td className="n">{r.belowLowerPct.toFixed(1)}%</td><td className="n">{r.bandWidthPct.toFixed(1)}%</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 const f2 = (bps: number) => (bps / 100).toFixed(2);
 const lenderRows = LENDER.byHoursBeforeReopen.filter((r) => [47, 24, 12, 6, 1].includes(r.hoursBeforeReopen));
 
@@ -44,31 +71,20 @@ export default function Proof() {
             only on earlier closures.
           </p>
           <HorizonChart rows={B.map((r) => ({ h: r.h, prevu: r.prevuMedianBps / 100, frozen: r.frozenMedianBps / 100, note: `closer in ${Math.round(r.closerPct)}% of cases` }))} />
-          <div className="tablewrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Before the reopen</th><th className="n">Typical error, Prevu</th><th className="n">Typical error, frozen</th>
-                  <th className="n">Prevu closer</th><th className="n">Reopen inside band</th><th className="n">Reopen below lower band</th><th className="n">Band width</th>
-                </tr>
-              </thead>
-              <tbody>
-                {B.map((r) => (
-                  <tr key={r.h}>
-                    <td>{hLabel(r.h)}</td>
-                    <td className="n">{f2(r.prevuMedianBps)}%</td><td className="n">{f2(r.frozenMedianBps)}%</td>
-                    <td className="n">{Math.round(r.closerPct)}%</td><td className="n">{r.coveragePct.toFixed(1)}%</td>
-                    <td className="n">{r.belowLowerPct.toFixed(1)}%</td><td className="n">{r.bandWidthPct.toFixed(1)}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <BacktestTable rows={B} />
           <p className="note">
             Typical error is the median distance from the first official price after the reopen. The band targets 90% of reopens inside it, so
-            about 5% may fall below the lower band. Far from the reopen, Prevu is only a little better than the frozen price: weekend
+            about 5% may fall below the safe value. Far from the reopen, Prevu is only a little better than the frozen price: weekend
             markets are thin, and most weekends barely move. It gets clearly better as the reopen nears and the perpetual markets fill in.
           </p>
+          <h3 style={{ marginTop: 34 }}>Once the band is fitted: the {BACKTEST.trained.closures} closures from {day(BACKTEST.trained.first!.close)}</h3>
+          <p className="lede">
+            The first closures had no Base exchange data and little history, so their bands started wide and caught nearly everything.
+            From {day(BACKTEST.trained.first!.close)} on, the band is fitted on past closures. This is the fairer test, and it falls short of the
+            target far from the reopen: {Math.round(Math.min(...T.slice(0, 4).map((r) => r.coveragePct)))}–{Math.round(Math.max(...T.slice(0, 4).map((r) => r.coveragePct)))}% inside the band a day or more out, and{" "}
+            {Math.max(...T.map((r) => r.belowLowerPct)).toFixed(1)}% below the safe value at worst, against about 5% intended.
+          </p>
+          <BacktestTable rows={T} />
         </div>
       </section>
 
@@ -77,17 +93,18 @@ export default function Proof() {
           <span className="tag">P.02 For lenders</span>
           <h2>How often would a lender have over-valued the collateral?</h2>
           <p className="lede">
-            Three ways to price a stock on a weekend, over the same backtest. The fixed haircut is the fair alternative a lender could use
-            today: cut Friday&apos;s close by the 95th percentile of how far it sat above the reopen on earlier closures.
+            Four ways to price a stock on a weekend, over the same backtest. The fixed discounts are what a lender could use today: cut
+            Friday&apos;s close by how far it sat above the reopen on earlier closures, at the 95th percentile or the stricter 99th. The strict
+            discount lends about as much as Prevu, so it is the fair comparison.
           </p>
           <div className="tablewrap">
             <table>
               <thead>
                 <tr>
                   <th>Before the reopen</th>
-                  <th className="n">Frozen price</th><th className="n">Fixed haircut</th><th className="n">Prevu lower band</th>
-                  <th className="n">Worst miss, haircut</th><th className="n">Worst miss, Prevu</th>
-                  <th className="n">Credit, haircut</th><th className="n">Credit, Prevu</th>
+                  <th className="n">Frozen price</th><th className="n">Discount (95th)</th><th className="n">Strict discount (99th)</th><th className="n">Prevu safe value</th>
+                  <th className="n">Worst miss, strict</th><th className="n">Worst miss, Prevu</th>
+                  <th className="n">Credit, strict</th><th className="n">Credit, Prevu</th>
                 </tr>
               </thead>
               <tbody>
@@ -96,23 +113,26 @@ export default function Proof() {
                     <td>{hLabel(r.hoursBeforeReopen)}</td>
                     <td className="n">{r.frozen.overValuedPct.toFixed(1)}%<Bar v={r.frozen.overValuedPct} max={maxOver} /></td>
                     <td className="n">{r.haircut.overValuedPct.toFixed(1)}%<Bar v={r.haircut.overValuedPct} max={maxOver} /></td>
+                    <td className="n">{r.strict.overValuedPct.toFixed(1)}%<Bar v={r.strict.overValuedPct} max={maxOver} /></td>
                     <td className="n">{r.prevu.overValuedPct.toFixed(1)}%<Bar v={r.prevu.overValuedPct} max={maxOver} /></td>
-                    <td className="n">+{r.haircut.worstOverPct.toFixed(2)}%</td><td className="n">+{r.prevu.worstOverPct.toFixed(2)}%</td>
-                    <td className="n">{r.haircut.meanCreditPct.toFixed(1)}%</td><td className="n">{r.prevu.meanCreditPct.toFixed(1)}%</td>
+                    <td className="n">+{r.strict.worstOverPct.toFixed(2)}%</td><td className="n">+{r.prevu.worstOverPct.toFixed(2)}%</td>
+                    <td className="n">{r.strict.meanCreditPct.toFixed(1)}%</td><td className="n">{r.prevu.meanCreditPct.toFixed(1)}%</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
           <p className="note">
-            The first three columns show how often each price sat above the reopen. Worst miss is the largest amount by which it did. Credit
-            is the average collateral value as a share of the reopen value. {lenderRows[0]!.cases} cases per row: the first closures are left
-            out for all three, because the haircut needs history.
+            The first four columns show how often each price sat above the reopen. Worst miss is the largest amount by which it did. Credit
+            is the average collateral value as a share of the reopen value. {lenderRows[0]!.cases}–{lenderRows.at(-1)!.cases} cases per row: the
+            first closures are left out for all four, because the discounts need history. The strict discount was suggested by an outside
+            review of this build.
           </p>
           <div className="callout">
             <p style={{ margin: 0 }}>
-              The trade-off, stated plainly: Prevu over-values collateral far less often than either alternative, and its misses shrink as the
-              reopen nears. In return it lends about one percentage point less on average than the haircut, because its bands are wide.
+              Stated plainly: a day or more before the reopen, Prevu is about as safe as a strict fixed discount and lends slightly more. Its
+              edge is the run-up to the reopen, when it over-values less often and still lends more, and the moment it has no fresh estimate,
+              when its feed stops instead of guessing.
             </p>
           </div>
         </div>
@@ -124,7 +144,7 @@ export default function Proof() {
           <h2>Run live on Base Sepolia</h2>
           <p className="lede">
             Out of sample: the model's code was fixed before these closures began. Every estimate was posted on-chain as it was made, then scored after
-            the reopen.
+            the reopen. The rule that keeps the safe value at or below the lowest live price (see the method below) was added on Nov 30, after both closures.
           </p>
           {LIVE.map((c) => (
             <div key={c.label} style={{ marginTop: 26 }}>
@@ -148,7 +168,7 @@ export default function Proof() {
           <div className="rows" style={{ marginTop: 18 }}>
             <div><span>Sources</span><span>The token&apos;s swaps against USDC on vetted Base DEX pools; the same stock&apos;s perpetual future on trade.xyz (Hyperliquid); the last official round before the close.</span></div>
             <div><span>Fair value</span><span>A weighted blend of the sources that are fresh, each weighted by its past accuracy on earlier closures at the same distance from the reopen.</span></div>
-            <div><span>Band</span><span>Built from the errors the blend made on earlier closures at that distance from the reopen, scaled up when sources disagree, and fitted to hold 90% of reopens.</span></div>
+            <div><span>Band</span><span>Built from the errors the blend made on earlier closures at that distance from the reopen, scaled up when sources disagree, and fitted to hold 90% of reopens. The safe value never sits above the lowest live price: if one source shows a crash the others haven&apos;t, the safe value follows it down.</span></div>
             <div><span>On-chain</span><span>The oracle holds the NYSE calendar of closures, so the chain itself decides whether the market is open. The feed returns Prevu&apos;s lower band only for a fresh estimate (at most 3 hours old) from the current closure, and halts otherwise.</span></div>
           </div>
         </div>
@@ -163,8 +183,9 @@ export default function Proof() {
             <div><span>Wide bands</span><span>Bands run around 5–6% wide in the backtest, and wider for some stocks. NVDA&apos;s live band was 14% wide, and its estimate was closer than the frozen price only a fifth of the time over Thanksgiving.</span></div>
             <div><span>Early in a weekend</span><span>Over the weekend of Nov 27, more than a day before the reopen, the estimate was closer than the frozen price only a quarter of the time. Its safe value still stayed below every reopen, so lenders were covered, but that far out the estimate itself adds little.</span></div>
             <div><span>Big weekends</span><span>The largest move so far was Sandisk&apos;s 4.7% over the weekend of Nov 27, which its band (about 15% wide) held. No closure has had a market-wide shock yet. The design targets that case; the record doesn&apos;t show it.</span></div>
+            <div><span>Thin weekend pools</span><span>A trader could push a small Base pool&apos;s price around on a weekend. Pools are vetted against the official price while the market is open, and a pushed-down price only lowers the safe value, but a protocol should still liquidate with care on weekend prices.</span></div>
             <div><span>Publisher</span><span>One testnet key publishes. A production version needs several independent publishers and a signed data trail.</span></div>
-            <div><span>Data</span><span>Hyperliquid doesn&apos;t serve old trade history, so the backtest relies on copies captured during the build. They are published with the repository.</span></div>
+            <div><span>Data</span><span>Hyperliquid doesn&apos;t serve old trade history, so the backtest relies on copies captured during the build. A SHA-256 manifest of every file is in the repository (data/MANIFEST.sha256); the files themselves will be attached to a GitHub release of this repository.</span></div>
           </div>
         </div>
       </section>

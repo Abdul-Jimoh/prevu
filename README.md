@@ -45,7 +45,8 @@ lending app that accepts the tokens as collateral has three poor choices today:
   on vetted Base DEX pools, the same stock's 24/7 perpetual future on trade.xyz (Hyperliquid), and the last official
   close. Each source is weighted by its past accuracy at the same distance from the reopen.
 - **A safe range.** Around the estimate, a band built from the estimator's past errors at that distance from the
-  reopen, widened when the sources disagree, fitted to hold 90% of reopens. Its lower edge is the **safe value**.
+  reopen, widened when the sources disagree, fitted to hold 90% of reopens. Its lower edge is the **safe value**, which
+  never sits above the lowest live price: if one source shows a crash, the safe value follows it down.
 - **On-chain.** A publisher posts the estimate, band and timestamps to the `PrevuOracle` every 30 minutes. The oracle
   holds the NYSE calendar, so the chain decides whether the market is open.
 - **A feed lenders already know.** `PrevuAggregator` implements Chainlink's `AggregatorV3Interface`. While the market
@@ -56,37 +57,57 @@ lending app that accepts the tokens as collateral has three poor choices today:
 
 All numbers come from this repository's own runs over recorded data (`estimator/results/`).
 
-**Backtest:** 16 closures (weekends and holidays, Aug 7 to Nov 22, 2026) × 10 stocks = 160 cases per horizon. Each
-estimate uses only data available at that moment. Errors are against the first official price after the reopen.
+**Backtest:** 18 closures (weekends and holidays, Aug 7 to Nov 29, 2026) × 10 stocks. Each estimate uses only
+data available at that moment, and the model's weights and band are fitted only on earlier closures. Errors are
+against the first official price after the reopen.
 
 | Before reopen | Cases | Prevu typical error | Frozen typical error | Prevu closer | Reopen inside band | Reopen below safe value | Band width |
 |---|---|---|---|---|---|---|---|
-| 47 h | 160 | 0.41% | 0.47% | 61% | 87% | 4.4% | 5.9% |
-| 42 h | 160 | 0.42% | 0.47% | 53% | 89% | 3.1% | 6.2% |
-| 36 h | 160 | 0.41% | 0.47% | 51% | 86% | 4.4% | 6.0% |
-| 24 h | 160 | 0.36% | 0.47% | 56% | 84% | 4.4% | 6.0% |
-| 12 h | 160 | 0.39% | 0.47% | 59% | 86% | 1.9% | 5.6% |
-| 6 h | 160 | 0.30% | 0.47% | 62% | 88% | 1.3% | 5.7% |
-| 1 h | 160 | 0.22% | 0.47% | 73% | 94% | 0.0% | 5.3% |
-| 3 min | 160 | 0.20% | 0.47% | 77% | 97% | 1.9% | 5.1% |
+| 47 h | 170 | 0.44% | 0.49% | 61% | 88% | 4.1% | 6.0% |
+| 42 h | 170 | 0.43% | 0.49% | 49% | 90% | 2.9% | 6.3% |
+| 36 h | 170 | 0.44% | 0.49% | 48% | 87% | 4.1% | 6.1% |
+| 24 h | 170 | 0.39% | 0.49% | 52% | 85% | 4.1% | 6.2% |
+| 12 h | 180 | 0.39% | 0.47% | 57% | 88% | 1.7% | 5.7% |
+| 6 h | 180 | 0.30% | 0.47% | 59% | 89% | 1.1% | 5.8% |
+| 1 h | 180 | 0.24% | 0.47% | 69% | 94% | 0.0% | 5.1% |
+| 3 min | 180 | 0.20% | 0.47% | 73% | 97% | 1.7% | 4.9% |
 
-**For a lender:** how often each policy valued collateral above where the stock reopened, over the same closures. The
-fixed discount and Prevu's band are both set walk-forward from earlier closures only, so the first 20 cases are
-skipped for all three (140 cases per horizon). Credit given is the average collateral value as a share of the reopen
-value.
+The first closures had no Base exchange data and little history, so their bands started wide. Over the
+13 closures from Sep 11, when the band is fitted on past closures, it falls short of its 90% target far from
+the reopen:
 
-| Before reopen | Over-valued: frozen | Over-valued: fixed discount | Over-valued: Prevu safe value | Credit given: frozen / discount / Prevu |
-|---|---|---|---|---|
-| 47 h | 32.14% | 13.57% | 5% | 99.72% / 98.69% / 97.55% |
-| 24 h | 32.14% | 13.57% | 5% | 99.72% / 98.69% / 97.29% |
-| 12 h | 32.14% | 13.57% | 2.14% | 99.72% / 98.69% / 97.75% |
-| 1 h | 32.14% | 13.57% | 0% | 99.72% / 98.69% / 97.9% |
+| Before reopen | Cases | Prevu typical error | Frozen typical error | Prevu closer | Reopen inside band | Reopen below safe value | Band width |
+|---|---|---|---|---|---|---|---|
+| 47 h | 120 | 0.59% | 0.61% | 60% | 82% | 5.8% | 3.4% |
+| 42 h | 120 | 0.59% | 0.61% | 50% | 86% | 4.2% | 3.7% |
+| 36 h | 120 | 0.62% | 0.61% | 48% | 82% | 5.8% | 3.6% |
+| 24 h | 120 | 0.56% | 0.61% | 51% | 78% | 5.8% | 3.7% |
+| 12 h | 130 | 0.48% | 0.57% | 57% | 83% | 2.3% | 3.2% |
+| 6 h | 130 | 0.38% | 0.57% | 61% | 86% | 1.5% | 3.4% |
+| 1 h | 130 | 0.25% | 0.57% | 74% | 92% | 0.0% | 2.4% |
+| 3 min | 130 | 0.21% | 0.57% | 76% | 95% | 2.3% | 2.1% |
 
-The trade-off: Prevu gives about one percentage point less credit than the fixed discount, and over-values collateral
-a third as often.
+**For a lender:** how often each policy valued collateral above where the stock reopened. The fixed discounts cut
+Friday's close by how far it sat above the reopen on earlier closures (95th percentile, or the stricter 99th). The
+strict discount gives about as much credit as Prevu, so it is the fair comparison. Discounts and Prevu's band are all
+set from earlier closures only; the first 20 cases are skipped for all four. Credit given is the average collateral
+value as a share of the reopen value.
 
-**Live on Base Sepolia,** with the model's code fixed before either closure began. Every estimate was posted on-chain
-as it was made, then scored after the reopen.
+| Before reopen | Cases | Over-valued: frozen | Discount (95th) | Strict discount (99th) | Prevu safe value | Credit: strict / Prevu |
+|---|---|---|---|---|---|---|
+| 47 h | 150 | 30.0% | 12.7% | 4.0% | 4.7% | 96.9% / 97.4% |
+| 24 h | 150 | 30.0% | 12.7% | 4.0% | 4.7% | 96.9% / 97.2% |
+| 12 h | 160 | 30.6% | 11.9% | 3.8% | 1.9% | 96.9% / 97.7% |
+| 6 h | 160 | 30.6% | 11.9% | 3.8% | 1.2% | 96.9% / 97.6% |
+| 1 h | 160 | 30.6% | 11.9% | 3.8% | 0.0% | 96.9% / 97.8% |
+
+A day or more out, Prevu is about as safe as a strict fixed discount and gives slightly more credit. Its edge is the
+run-up to the reopen, when it over-values less often and still gives more credit, and the moment it has no fresh
+estimate, when the feed reverts instead of guessing.
+
+**Live on Base Sepolia,** with the model's code fixed before either closure began (the rule that keeps the safe value
+at or below the lowest live price was added on Nov 30, after both). Every estimate was posted on-chain as it was made,
+then scored after the reopen.
 
 | Closure | Estimates | Reopen inside band | Closer than frozen | Typical error, Prevu vs frozen |
 |---|---|---|---|---|
@@ -98,12 +119,17 @@ The weekend was a mixed result: more than a day before the reopen the estimate w
 
 ## What isn't proven yet
 
-- **Small samples.** 16 backtest closures and 2 live ones. A 100% hit rate over two closures says the band held, not
+- **Small samples.** 18 backtest closures and 2 live ones. A 100% hit rate over two closures says the band held, not
   that it is right-sized.
 - **No market-wide shock yet.** The largest move so far was Sandisk's 4.7% over the weekend of Nov 27, inside its band
   (about 15% wide).
 - **Early in a weekend the estimate adds little.** Far from the reopen it is only slightly better than the frozen
   price; the safe value is what protects the lender.
+- **Calibration far from the reopen.** Once fitted, the band held 78–86% of reopens a day or more out, short of its 90%
+  target, and up to 5.8% fell below the safe value against about 5% intended.
+- **Thin weekend pools.** A trader could push a small Base pool's price around on a weekend. Pools are vetted against
+  the official price while the market is open, and a pushed-down price only lowers the safe value, but liquidations
+  on weekend prices need care.
 - **One publisher.** A testnet key posts every estimate. Production needs several independent publishers and a signed
   data trail.
 - **Testnet tokens.** The vault's tokens are test stand-ins; the official feeds on Sepolia replay Base mainnet's
@@ -132,7 +158,8 @@ pnpm --filter @prevu/site dev                 # the site on localhost:3000, read
 
 To rerun the backtest, put the raw data snapshot in `data/raw/` (check it with `node scripts/data-manifest.mjs
 --check`), then run `pnpm backtest` and `pnpm --filter @prevu/estimator exec tsx src/analysis/lender.ts`. Hyperliquid
-doesn't serve old trade history, so the snapshot holds copies captured during the build. The repository map is in
+doesn't serve old trade history, so the snapshot holds copies captured during the build; it will be attached to a
+GitHub release of this repository. The repository map is in
 [AGENTS.md](AGENTS.md).
 
 ## Scope
