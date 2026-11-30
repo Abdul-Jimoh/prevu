@@ -94,8 +94,8 @@ export default function Home() {
             </div>
             <div style={{ alignSelf: "end" }}>
               <p className="lede">
-                Since Thanksgiving, Prevu has published its estimates on Base every 30 minutes while the market was closed, then been
-                scored against where each stock reopened. Nothing could be tuned after the fact, so this is the fairest test there is.
+                Since Thanksgiving, Prevu has published its estimates on Base every 30 minutes while the market was closed (Thanksgiving
+                itself started late), then been scored against where each stock reopened. Nothing could be tuned after the fact, so this is the fairest test there is.
               </p>
               <p className="lede">
                 Here is Sandisk (SNDK), the memory-chip maker, in each of the {LIVE.length} closures so far. Drag across the chart to move
@@ -125,7 +125,7 @@ export default function Home() {
           </div>
         ))}
         <p className="note">
-          A day or more out, Prevu over-values about as often as a strict fixed discount, with a larger worst miss, and lends slightly more ({pct(l24.prevu.meanCreditPct, 1)} of
+          A day or more out, Prevu over-values about as often as a strict fixed discount and lends slightly more ({pct(l24.prevu.meanCreditPct, 1)} of
           the reopen value against {pct(l24.strict.meanCreditPct, 1)}). Its edge is the run-up to the reopen: from 12 hours out it
           over-values less often and still lends more, and an hour out it didn&apos;t over-value once ({pct(l1.prevu.overValuedPct, 0)} against{" "}
           {pct(l1.strict.overValuedPct, 1)}). Once its band was fitted, the reopen landed inside Prevu&apos;s range {Math.round(Math.min(...cov))}–{Math.round(Math.max(...cov))}% of

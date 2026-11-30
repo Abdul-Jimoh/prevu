@@ -101,8 +101,8 @@ value as a share of the reopen value.
 | 6 h | 160 | 30.6% | 11.9% | 3.8% | 1.2% | 96.9% / 97.6% |
 | 1 h | 160 | 30.6% | 11.9% | 3.8% | 0.0% | 96.9% / 97.8% |
 
-A day or more out, Prevu over-values about as often as a strict fixed discount, misses by more at its worst (3.95%
-against 2.83% at 47 hours), and gives slightly more credit. Its edge is the
+A day or more out, Prevu over-values about as often as a strict fixed discount and gives slightly more credit; at 47
+hours its worst miss is larger (3.95% against 2.83%). Its edge is the
 run-up to the reopen, when it over-values less often and still gives more credit, and the moment it has no fresh
 estimate, when the feed reverts instead of guessing.
 
@@ -128,8 +128,8 @@ first hours.
 - **No market-wide shock yet.** The largest move in the backtest was Strategy (MSTR) falling 5.4% over the weekend of
   Nov 13. For the first day, before the weekend markets moved, Prevu's safe value sat up to 4% above the reopen; from a
   day out it was below.
-- **Early in a weekend the estimate adds little.** Far from the reopen it is no better than the frozen
-  price; the safe value is what protects the lender.
+- **Early in a weekend the estimate adds little.** Far from the reopen it is closer than the frozen
+  price only about half the time; the safe value is what protects the lender.
 - **Calibration far from the reopen.** Once fitted, the band held 78–86% of reopens a day or more out, short of its 90%
   target, and up to 5.8% fell below the safe value against about 5% intended.
 - **Thin weekend pools.** A trader could push a small Base pool's price around on a weekend. Pools are vetted against

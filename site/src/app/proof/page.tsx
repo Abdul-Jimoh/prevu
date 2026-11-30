@@ -74,7 +74,7 @@ export default function Proof() {
           <BacktestTable rows={B} />
           <p className="note">
             Typical error is the median distance from the first official price after the reopen. The band targets 90% of reopens inside it, so
-            about 5% may fall below the safe value. Far from the reopen, Prevu&apos;s estimate is no better than the frozen price: weekend
+            about 5% may fall below the safe value. Far from the reopen, Prevu&apos;s estimate is closer than the frozen price only about half the time: weekend
             markets are thin, and most weekends barely move. It gets clearly better as the reopen nears and the perpetual markets fill in.
           </p>
           <h3 style={{ marginTop: 34 }}>Once the band is fitted: the {BACKTEST.trained.closures} closures from {day(BACKTEST.trained.first!.close)}</h3>
@@ -130,8 +130,8 @@ export default function Proof() {
           </p>
           <div className="callout">
             <p style={{ margin: 0 }}>
-              Stated plainly: a day or more before the reopen, Prevu over-values about as often as a strict fixed discount, misses by more at
-              its worst, and lends slightly more. Its
+              Stated plainly: a day or more before the reopen, Prevu over-values about as often as a strict fixed discount and lends slightly
+              more; two days out its worst miss is larger. Its
               edge is the run-up to the reopen, when it over-values less often and still lends more, and the moment it has no fresh estimate,
               when its feed stops instead of guessing.
             </p>
