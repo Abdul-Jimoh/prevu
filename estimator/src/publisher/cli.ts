@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { Sources } from "../backtest/snapshot.js";
-import { windowAt } from "../data/calendar.js";
+import { CALENDAR_END, windowAt } from "../data/calendar.js";
 import { ROOT } from "../data/paths.js";
 import { connect, loadDeployment, publishEstimates, replayRounds, syncWindows } from "./chain.js";
 import { dataHorizon, liveEstimates, MAX_DATA_LAG, staleSources } from "./live.js";
@@ -77,9 +77,9 @@ async function main() {
   console.log(`chain ${chainId} via ${rpc} at ${iso(now)}, sender ${c.account}, oracle ${d.oracle}`);
   if (at > now) throw new Error(`--at ${iso(at)} is after the chain's time ${iso(now)}`);
   if (cmd === "windows" || cmd === "tick") {
-    // The calendar covers 2026, so the schedule ends with the Christmas closure (reopen Sun Dec 27 20:00 ET =
-    // Dec 28 01:00 UTC). From about Dec 21 the adapters' 7-day horizon check refuses to price until 2027 is added.
-    console.log("windows:", await syncWindows(c, d, now - 30 * 86400, Date.UTC(2026, 11, 30) / 1000));
+    // Keep about 90 days of closures on-chain (the adapters need at least 7), up to the end of the holiday list.
+    const end = Math.min(now + 90 * 86400, Date.parse(`${CALENDAR_END}T00:00:00Z`) / 1000);
+    console.log("windows:", await syncWindows(c, d, now - 30 * 86400, end));
   }
   if (cmd === "replay" || cmd === "tick") {
     console.log("replayed rounds:", await replayRounds(c, d, now - Number(values.since) * 86400));

@@ -5,7 +5,7 @@
 // Usage: pnpm --filter @prevu/estimator exec tsx src/analysis/site-data.ts
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { closedWindows } from "../data/calendar.js";
+import { CALENDAR_END, closedWindows } from "../data/calendar.js";
 import { ROOT, SYMBOLS } from "../data/paths.js";
 
 const OUT = join(ROOT, "site/src/data");
@@ -50,8 +50,8 @@ const live = readdirSync(results).filter((f) => /^live-.+\.json$/.test(f)).sort(
 write("live.json", live);
 write("lender.json", read("lender.json"));
 
-// 2026 is the calendar's last year until the 2027 NYSE holidays are added.
-const from = Date.UTC(2026, 7, 1) / 1000, to = Date.UTC(2027, 0, 1) / 1000;
+// Every closure the holiday list covers, so the site's market clock stays right through 2027.
+const from = Date.UTC(2026, 7, 1) / 1000, to = Date.parse(`${CALENDAR_END}T00:00:00Z`) / 1000;
 write("windows.json", closedWindows(from, to).map((w) => [w.close, w.reopen, w.kind === "holiday" ? 1 : 0]));
 
 const d = JSON.parse(readFileSync(join(ROOT, "contracts/deployments/84532.json"), "utf8"));

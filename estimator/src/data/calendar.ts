@@ -4,17 +4,21 @@
 // Mon 20:00 ET. So each non-trading day D is closed from 20:00 ET the evening before D until 20:00 ET on D, and
 // consecutive closed days merge into one window.
 
-/** NYSE full-day holidays in 2026 (nyse.com/markets/hours-calendars). Extend before using later dates. */
+/** NYSE full-day holidays in 2026 and 2027 (nyse.com/markets/hours-calendars). Extend before using later dates. */
 export const NYSE_HOLIDAYS = new Set([
   "2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03", "2026-05-25", "2026-06-19", "2026-07-03",
   "2026-09-07", "2026-11-26", "2026-12-25",
+  "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18", "2027-07-05",
+  "2027-09-06", "2027-11-25", "2027-12-24",
 ]);
+/** The last ET date the holiday list covers. */
+export const CALENDAR_END = "2027-12-31";
 
 /**
  * NYSE early closes (13:00 ET). How the 24/5 feeds behave after an early close is not observed yet
  * (the first one in the data is 2026-11-27); windows here still start at 20:00 ET.
  */
-export const NYSE_EARLY_CLOSES = new Set(["2026-11-27", "2026-12-24"]);
+export const NYSE_EARLY_CLOSES = new Set(["2026-11-27", "2026-12-24", "2027-11-26"]);
 
 export type ClosedWindow = {
   /** Unix seconds: the feeds stop at this time. */
@@ -70,7 +74,7 @@ export function isTradingDay(date: string): boolean {
 
 /** Closed windows whose reopen falls in [from, to] (unix seconds). */
 export function closedWindows(from: number, to: number): ClosedWindow[] {
-  if (etDate(to) > "2026-12-31") throw new Error("calendar covers 2026 only; add later NYSE holidays first");
+  if (etDate(to) > CALENDAR_END) throw new Error(`calendar covers dates up to ${CALENDAR_END} only; add later NYSE holidays first`);
   const out: ClosedWindow[] = [];
   let day = addDays(etDate(from), -7);
   const last = addDays(etDate(to), 7);

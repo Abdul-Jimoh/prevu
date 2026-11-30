@@ -31,6 +31,16 @@ describe("closed windows", () => {
     expect(w.days).toEqual(["2026-11-26"]);
   });
 
+  it("carries into 2027: New Year's and Good Friday extend their weekends", () => {
+    const ws27 = closedWindows(utc("2026-12-01T00:00:00Z"), utc("2027-12-31T00:00:00Z"));
+    const find = (reopen: string) => ws27.find((w) => w.reopen === utc(reopen));
+    expect(find("2026-12-28T01:00:00Z")!.close).toBe(utc("2026-12-25T01:00:00Z")); // Christmas: Thu 20:00 ET
+    expect(find("2027-01-04T01:00:00Z")!.close).toBe(utc("2027-01-01T01:00:00Z")); // New Year's Day (Fri)
+    expect(find("2027-03-29T00:00:00Z")!.close).toBe(utc("2027-03-26T00:00:00Z")); // Good Friday, EDT
+    expect(find("2027-07-06T00:00:00Z")!.close).toBe(utc("2027-07-03T00:00:00Z")); // July 4 observed Mon Jul 5
+    expect(() => closedWindows(utc("2027-12-01T00:00:00Z"), utc("2028-01-05T00:00:00Z"))).toThrow(/2027-12-31/);
+  });
+
   it("looks up the window containing a time", () => {
     const lookup = closedLookup(utc("2026-08-01T00:00:00Z"), utc("2026-12-01T00:00:00Z"));
     expect(lookup(utc("2026-11-21T12:00:00Z"))?.reopen).toBe(utc("2026-11-23T01:00:00Z"));
