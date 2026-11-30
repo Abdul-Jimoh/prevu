@@ -14,6 +14,9 @@ export const metadata: Metadata = {
   title: { default: "Prevu: a safe price for tokenized stocks while Wall Street is closed", template: "%s · Prevu" },
   description:
     "A safe value for Base's tokenized stocks on weekends and holidays, when the official price is frozen: a Chainlink-compatible feed lenders can value collateral at, measured against every reopen.",
+  metadataBase: new URL("https://www.prevu.site"),
+  openGraph: { type: "website", siteName: "Prevu", url: "/", images: [{ url: "/og.png", width: 1200, height: 630, alt: "Prevu home page" }] },
+  twitter: { card: "summary_large_image" },
 };
 export const viewport: Viewport = { themeColor: [{ color: "#eeece6" }] };
 

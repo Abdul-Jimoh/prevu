@@ -5,7 +5,7 @@ official price feeds stop at Friday's close. Every 30 minutes until the reopen, 
 stock: a Chainlink-compatible price a lending app can value collateral at. Testnet build on Base Sepolia, using real
 recorded Base mainnet prices.
 
-Live site: **LINK_AFTER_DEPLOY**
+Live site: **[prevu.site](https://www.prevu.site/)**
 
 ![Prevu home page](docs/img/home.png)
 
