@@ -80,6 +80,20 @@ describe("prevu estimator", () => {
     expect(est.fair).toBeGreaterThan(101);
     expect(est.fair).toBeLessThan(104);
   });
+
+  it("puts the safe value at or below the token's own price when one live source shows a crash", () => {
+    // The DEX trades at $60 on the weekend after a $100 close; no other live source.
+    const weekend = Array.from({ length: 30 }, (_, k) => ({ t: CLOSE + 20 * H + k * 60, price: 60, pool: "good" }));
+    const src = fake({ trades: [...weekdayTrades("good", 100), ...weekend] });
+    const ctx = { symbol: "NVDA" as const, window: { close: CLOSE, reopen: REOPEN, kind: "weekend" as const, days: [] }, lastClose: { t: CLOSE - H, price: 100, round: 1 }, data: new Snapshot(src, CLOSE + 21 * H) };
+    const shipped = createPrevu().estimate(ctx)!;
+    expect(shipped.lower).toBeLessThanOrEqual(60 + 1e-9);
+    // Without the floor the safe value sits above it. The closeDisagreement option (not shipped) widens the band.
+    const old = createPrevu({ liveFloor: false }).estimate(ctx)!;
+    const wide = createPrevu({ closeDisagreement: true, liveFloor: false }).estimate(ctx)!;
+    expect(old.lower).toBeGreaterThan(60);
+    expect((wide.upper - wide.lower) / wide.fair).toBeGreaterThan((old.upper - old.lower) / old.fair);
+  });
 });
 
 describe("short holiday windows", () => {

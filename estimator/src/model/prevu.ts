@@ -49,13 +49,23 @@ export type PrevuOptions = {
    * one symmetric multiplier from absolute misses.
    */
   asymmetric?: boolean;
+  /**
+   * Count the Friday close in the disagreement term, so the band widens when the live sources move away from the
+   * close, not only when they disagree with each other (one live source showing a crash widens the band).
+   */
+  closeDisagreement?: boolean;
+  /** Never let the lower band sit above the lowest live signal: the safe value is at most what the stock trades at. */
+  liveFloor?: boolean;
   name?: string;
 };
 const REGIME_WEEKENDS = 3;
 
-/** The settings Prevu ships with: band-variants.ts's selection rule (a near-tie; see the disclosure there). */
+/**
+ * The settings Prevu ships with: band-variants.ts's selection rule (a near-tie; see the disclosure there), plus the
+ * live floor, a stress guard added 2026-11-30 after an outside review (see band-variants.ts).
+ */
 export const SHIPPED: Required<Omit<PrevuOptions, "name">> = {
-  volDays: 10, regime: true, finiteSample: true, asymmetric: true, btc: false,
+  volDays: 10, regime: true, finiteSample: true, asymmetric: true, btc: false, closeDisagreement: false, liveFloor: true,
 };
 
 /** The trained horizon nearest to h hours before the reopen, in log hours. */
@@ -102,18 +112,21 @@ export function createPrevu(opts: PrevuOptions = {}): Estimator & { features(ctx
     const v = variance[h] ?? PRIOR_VAR;
     let num = 0, den = 0;
     const used: number[] = [];
+    const live: number[] = [];
     for (const k of SIGNALS) {
       let xi = f.x[k];
       if (xi === undefined) continue;
       if (k === "btc") xi *= beta;
       const w = 1 / v[k];
       num += w * xi; den += w;
-      if (k !== "close") used.push(xi);
+      if (k !== "close") live.push(xi);
+      if (k !== "close" || opts.closeDisagreement) used.push(xi);
     }
     const mean = num / den;
-    // Disagreement between the live signals (not the close), in log units.
+    // Disagreement between the signals around the combined estimate, in log units: the live signals only, or (option
+    // closeDisagreement) the live signals and the close.
     const dis = used.length >= 2 ? Math.sqrt(used.reduce((a, u) => a + (u - mean) ** 2, 0) / used.length) : 0;
-    return { mean, scale: Math.sqrt(f.s ** 2 + dis ** 2) };
+    return { mean, scale: Math.sqrt(f.s ** 2 + dis ** 2), minLive: live.length ? Math.min(...live) : undefined };
   }
 
   return {
@@ -185,7 +198,9 @@ export function createPrevu(opts: PrevuOptions = {}): Estimator & { features(ctx
       const C = ctx.lastClose.price;
       const [lo, hi] = opts.asymmetric && qLo[h] !== undefined
         ? [qLo[h]! * regimeNow, qHi[h]! * regimeNow] : [qh, qh];
-      return { fair: C * Math.exp(c.mean), lower: C * Math.exp(c.mean - lo * c.scale), upper: C * Math.exp(c.mean + hi * c.scale) };
+      let lower = C * Math.exp(c.mean - lo * c.scale);
+      if (opts.liveFloor && c.minLive !== undefined) lower = Math.min(lower, C * Math.exp(c.minLive));
+      return { fair: C * Math.exp(c.mean), lower, upper: C * Math.exp(c.mean + hi * c.scale) };
     },
   };
 }

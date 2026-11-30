@@ -1,213 +1,293 @@
 {
-  "note": "Each policy's collateral value against the first official round after the reopen, over the backtest's closures. The haircut is set walk-forward from earlier closures only (95th percentile of the close's excess over the reopen); Prevu's lower band is walk-forward too. Cases before 20 earlier observations are skipped for all three.",
-  "dataThrough": "2026-11-24T17:27:47.000Z",
+  "note": "Each policy's collateral value against the first official round after the reopen, over the backtest's closures. The haircut is set walk-forward from earlier closures only (95th percentile of the close's excess over the reopen; 'strict' uses the 99th, which gives about as much credit as Prevu); Prevu's lower band is walk-forward too. Cases before 20 earlier observations are skipped for all three.",
+  "dataThrough": "2026-11-30T07:25:20.000Z",
   "byHoursBeforeReopen": [
     {
       "hoursBeforeReopen": 47,
-      "cases": 140,
+      "cases": 150,
       "haircutRangePct": [
         0.52,
         1.49
       ],
+      "strictRangePct": [
+        0.52,
+        3.9
+      ],
       "frozen": {
-        "overValuedPct": 32.14,
+        "overValuedPct": 30,
         "worstOverPct": 5.67,
         "totalExcessPct": 37.79,
-        "meanCreditPct": 99.72
+        "meanCreditPct": 99.66
       },
       "haircut": {
-        "overValuedPct": 13.57,
+        "overValuedPct": 12.67,
         "worstOverPct": 4.19,
         "totalExcessPct": 17.3,
-        "meanCreditPct": 98.69
+        "meanCreditPct": 98.61
+      },
+      "strict": {
+        "overValuedPct": 4,
+        "worstOverPct": 2.83,
+        "totalExcessPct": 6.48,
+        "meanCreditPct": 96.92
       },
       "prevu": {
-        "overValuedPct": 5,
+        "overValuedPct": 4.67,
         "worstOverPct": 3.95,
         "totalExcessPct": 8.39,
-        "meanCreditPct": 97.55
+        "meanCreditPct": 97.44
       }
     },
     {
       "hoursBeforeReopen": 42,
-      "cases": 140,
+      "cases": 150,
       "haircutRangePct": [
         0.52,
         1.49
       ],
+      "strictRangePct": [
+        0.52,
+        3.9
+      ],
       "frozen": {
-        "overValuedPct": 32.14,
+        "overValuedPct": 30,
         "worstOverPct": 5.67,
         "totalExcessPct": 37.79,
-        "meanCreditPct": 99.72
+        "meanCreditPct": 99.66
       },
       "haircut": {
-        "overValuedPct": 13.57,
+        "overValuedPct": 12.67,
         "worstOverPct": 4.19,
         "totalExcessPct": 17.3,
-        "meanCreditPct": 98.69
+        "meanCreditPct": 98.61
+      },
+      "strict": {
+        "overValuedPct": 4,
+        "worstOverPct": 2.83,
+        "totalExcessPct": 6.48,
+        "meanCreditPct": 96.92
       },
       "prevu": {
-        "overValuedPct": 3.57,
+        "overValuedPct": 3.33,
         "worstOverPct": 2.62,
         "totalExcessPct": 6.34,
-        "meanCreditPct": 97.38
+        "meanCreditPct": 97.27
       }
     },
     {
       "hoursBeforeReopen": 36,
-      "cases": 140,
+      "cases": 150,
       "haircutRangePct": [
         0.52,
         1.49
       ],
+      "strictRangePct": [
+        0.52,
+        3.9
+      ],
       "frozen": {
-        "overValuedPct": 32.14,
+        "overValuedPct": 30,
         "worstOverPct": 5.67,
         "totalExcessPct": 37.79,
-        "meanCreditPct": 99.72
+        "meanCreditPct": 99.66
       },
       "haircut": {
-        "overValuedPct": 13.57,
+        "overValuedPct": 12.67,
         "worstOverPct": 4.19,
         "totalExcessPct": 17.3,
-        "meanCreditPct": 98.69
+        "meanCreditPct": 98.61
+      },
+      "strict": {
+        "overValuedPct": 4,
+        "worstOverPct": 2.83,
+        "totalExcessPct": 6.48,
+        "meanCreditPct": 96.92
       },
       "prevu": {
-        "overValuedPct": 5,
+        "overValuedPct": 4.67,
         "worstOverPct": 2.17,
         "totalExcessPct": 5.94,
-        "meanCreditPct": 97.38
+        "meanCreditPct": 97.26
       }
     },
     {
       "hoursBeforeReopen": 24,
-      "cases": 140,
+      "cases": 150,
       "haircutRangePct": [
         0.52,
         1.49
       ],
+      "strictRangePct": [
+        0.52,
+        3.9
+      ],
       "frozen": {
-        "overValuedPct": 32.14,
+        "overValuedPct": 30,
         "worstOverPct": 5.67,
         "totalExcessPct": 37.79,
-        "meanCreditPct": 99.72
+        "meanCreditPct": 99.66
       },
       "haircut": {
-        "overValuedPct": 13.57,
+        "overValuedPct": 12.67,
         "worstOverPct": 4.19,
         "totalExcessPct": 17.3,
-        "meanCreditPct": 98.69
+        "meanCreditPct": 98.61
+      },
+      "strict": {
+        "overValuedPct": 4,
+        "worstOverPct": 2.83,
+        "totalExcessPct": 6.48,
+        "meanCreditPct": 96.92
       },
       "prevu": {
-        "overValuedPct": 5,
+        "overValuedPct": 4.67,
         "worstOverPct": 1.88,
         "totalExcessPct": 4.13,
-        "meanCreditPct": 97.29
+        "meanCreditPct": 97.16
       }
     },
     {
       "hoursBeforeReopen": 12,
-      "cases": 140,
+      "cases": 160,
       "haircutRangePct": [
         0.52,
         1.49
       ],
+      "strictRangePct": [
+        0.52,
+        3.9
+      ],
       "frozen": {
-        "overValuedPct": 32.14,
+        "overValuedPct": 30.63,
         "worstOverPct": 5.67,
-        "totalExcessPct": 37.79,
-        "meanCreditPct": 99.72
+        "totalExcessPct": 40.75,
+        "meanCreditPct": 99.69
       },
       "haircut": {
-        "overValuedPct": 13.57,
+        "overValuedPct": 11.88,
         "worstOverPct": 4.19,
         "totalExcessPct": 17.3,
-        "meanCreditPct": 98.69
+        "meanCreditPct": 98.61
+      },
+      "strict": {
+        "overValuedPct": 3.75,
+        "worstOverPct": 2.83,
+        "totalExcessPct": 6.48,
+        "meanCreditPct": 96.88
       },
       "prevu": {
-        "overValuedPct": 2.14,
+        "overValuedPct": 1.88,
         "worstOverPct": 1.29,
         "totalExcessPct": 1.48,
-        "meanCreditPct": 97.75
+        "meanCreditPct": 97.7
       }
     },
     {
       "hoursBeforeReopen": 6,
-      "cases": 140,
+      "cases": 160,
       "haircutRangePct": [
         0.52,
         1.49
       ],
+      "strictRangePct": [
+        0.52,
+        3.9
+      ],
       "frozen": {
-        "overValuedPct": 32.14,
+        "overValuedPct": 30.63,
         "worstOverPct": 5.67,
-        "totalExcessPct": 37.79,
-        "meanCreditPct": 99.72
+        "totalExcessPct": 40.75,
+        "meanCreditPct": 99.69
       },
       "haircut": {
-        "overValuedPct": 13.57,
+        "overValuedPct": 11.88,
         "worstOverPct": 4.19,
         "totalExcessPct": 17.3,
-        "meanCreditPct": 98.69
+        "meanCreditPct": 98.61
+      },
+      "strict": {
+        "overValuedPct": 3.75,
+        "worstOverPct": 2.83,
+        "totalExcessPct": 6.48,
+        "meanCreditPct": 96.88
       },
       "prevu": {
-        "overValuedPct": 1.43,
+        "overValuedPct": 1.25,
         "worstOverPct": 1.09,
         "totalExcessPct": 1.22,
-        "meanCreditPct": 97.67
+        "meanCreditPct": 97.58
       }
     },
     {
       "hoursBeforeReopen": 1,
-      "cases": 140,
+      "cases": 160,
       "haircutRangePct": [
         0.52,
         1.49
       ],
+      "strictRangePct": [
+        0.52,
+        3.9
+      ],
       "frozen": {
-        "overValuedPct": 32.14,
+        "overValuedPct": 30.63,
         "worstOverPct": 5.67,
-        "totalExcessPct": 37.79,
-        "meanCreditPct": 99.72
+        "totalExcessPct": 40.75,
+        "meanCreditPct": 99.69
       },
       "haircut": {
-        "overValuedPct": 13.57,
+        "overValuedPct": 11.88,
         "worstOverPct": 4.19,
         "totalExcessPct": 17.3,
-        "meanCreditPct": 98.69
+        "meanCreditPct": 98.61
+      },
+      "strict": {
+        "overValuedPct": 3.75,
+        "worstOverPct": 2.83,
+        "totalExcessPct": 6.48,
+        "meanCreditPct": 96.88
       },
       "prevu": {
         "overValuedPct": 0,
         "worstOverPct": 0,
         "totalExcessPct": 0,
-        "meanCreditPct": 97.9
+        "meanCreditPct": 97.82
       }
     },
     {
       "hoursBeforeReopen": 0.05,
-      "cases": 140,
+      "cases": 160,
       "haircutRangePct": [
         0.52,
         1.49
       ],
+      "strictRangePct": [
+        0.52,
+        3.9
+      ],
       "frozen": {
-        "overValuedPct": 32.14,
+        "overValuedPct": 30.63,
         "worstOverPct": 5.67,
-        "totalExcessPct": 37.79,
-        "meanCreditPct": 99.72
+        "totalExcessPct": 40.75,
+        "meanCreditPct": 99.69
       },
       "haircut": {
-        "overValuedPct": 13.57,
+        "overValuedPct": 11.88,
         "worstOverPct": 4.19,
         "totalExcessPct": 17.3,
-        "meanCreditPct": 98.69
+        "meanCreditPct": 98.61
+      },
+      "strict": {
+        "overValuedPct": 3.75,
+        "worstOverPct": 2.83,
+        "totalExcessPct": 6.48,
+        "meanCreditPct": 96.88
       },
       "prevu": {
-        "overValuedPct": 2.14,
+        "overValuedPct": 1.88,
         "worstOverPct": 0.21,
-        "totalExcessPct": 0.5,
-        "meanCreditPct": 98.21
+        "totalExcessPct": 0.44,
+        "meanCreditPct": 98.14
       }
     }
   ]

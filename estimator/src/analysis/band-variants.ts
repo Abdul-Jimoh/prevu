@@ -5,6 +5,12 @@
 // Update 2026-11-25: with the 47 h and 42 h horizons added (all horizons pooled), no variant meets the 85% coverage
 // bar on the selection windows, so the rule's fallback (lowest lower-band breach rate) decides; it picks the same
 // settings (vol10+regime+asym, 5.2% breach, 79.4% coverage). The earlier horizons' results are unchanged.
+// Update 2026-11-30: an outside review showed that one live source showing a crash left the safe value far above the
+// token's own price (the band widened only when live sources disagreed with each other). Two guards were tried:
+// counting the close in the disagreement term (closeDis) and capping the lower band at the lowest live signal
+// (floor). The rule still runs on the base grid only. closeDis raised the selection breach rate (5.2% -> 5.6%), so it
+// is not shipped. floor left both periods' coverage and breach rate unchanged, so it ships on top of the rule's pick
+// as a guard for a case the recorded closures don't contain; it is not chosen by the data.
 //
 //   Selection windows: DEX-era windows (closing on/after 2026-09-11) that close before 2026-10-20.
 //   Held-out windows:  windows closing on/after 2026-10-20 — not used for the choice.
@@ -21,9 +27,12 @@ const HOLDOUT = Date.UTC(2026, 9, 20) / 1000;
 
 const grid: PrevuOptions[] = [];
 for (const volDays of [10, 30]) for (const regime of [false, true]) for (const asymmetric of [false, true])
-  grid.push({ volDays, regime, asymmetric, finiteSample: true, btc: false });
+  grid.push({ volDays, regime, asymmetric, finiteSample: true, btc: false, closeDisagreement: false, liveFloor: false });
+const BASE = grid.length; // the rule chooses among these
+for (const closeDisagreement of [false, true]) for (const liveFloor of [false, true])
+  if (closeDisagreement || liveFloor) grid.push({ ...SHIPPED, closeDisagreement, liveFloor });
 grid.push({ ...SHIPPED, btc: true });
-const label = (o: PrevuOptions) => `vol${o.volDays}${o.regime ? "+regime" : ""}${o.asymmetric ? "+asym" : ""}${o.btc ? "+btc" : ""}`;
+const label = (o: PrevuOptions) => `vol${o.volDays}${o.regime ? "+regime" : ""}${o.asymmetric ? "+asym" : ""}${o.btc ? "+btc" : ""}${o.closeDisagreement ? "+closeDis" : ""}${o.liveFloor ? "+floor" : ""}`;
 
 const src = new Sources();
 const latest = Math.max(...Object.values(src.feeds).map((f) => f.rows.at(-1)!.t));
@@ -53,8 +62,10 @@ const rows = grid.map((o) => {
 console.log("variant                  | selection: cover  <lower   band | held-out: cover  <lower   band");
 for (const r of rows)
   console.log(`${r.name.padEnd(24)} |          ${pct(r.sel.coverage)} ${pct(r.sel.below)} ${r.sel.band.toFixed(0).padStart(6)} |         ${pct(r.hold.coverage)} ${pct(r.hold.below)} ${r.hold.band.toFixed(0).padStart(6)}`);
-const ok = rows.filter((r) => r.sel.below <= 0.05 && r.sel.coverage >= 0.85);
-const pick = ok.length ? ok.reduce((a, b) => (b.sel.band < a.sel.band ? b : a)) : rows.reduce((a, b) => (b.sel.below < a.sel.below ? b : a));
+const base = rows.slice(0, BASE);
+const ok = base.filter((r) => r.sel.below <= 0.05 && r.sel.coverage >= 0.85);
+const pick = ok.length ? ok.reduce((a, b) => (b.sel.band < a.sel.band ? b : a)) : base.reduce((a, b) => (b.sel.below < a.sel.below ? b : a));
 console.log(`\nselection cases ${rows[0]!.sel.n}, held-out cases ${rows[0]!.hold.n}`);
 console.log(`rule picks: ${pick.name} (${ok.length} variants qualified)`);
-console.log(`SHIPPED in prevu.ts: ${label(SHIPPED)}${label(SHIPPED) === pick.name ? " (matches)" : " (DOES NOT MATCH — update SHIPPED)"}`);
+const expected = `${pick.name}${SHIPPED.liveFloor ? "+floor" : ""}`; // the floor is a guard, not chosen by the rule
+console.log(`SHIPPED in prevu.ts: ${label(SHIPPED)}${label(SHIPPED) === expected ? " (rule's pick + floor guard)" : " (DOES NOT MATCH — update SHIPPED)"}`);
