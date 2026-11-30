@@ -16,7 +16,7 @@ export default function Developers() {
           <h1 style={{ marginTop: 14 }}>Integrate Prevu in one address</h1>
           <p className="lede">
             Each stock has a Prevu feed that implements Chainlink&apos;s AggregatorV3Interface. While the market is open it passes the official
-            price through. While it is closed it returns Prevu&apos;s lower band. When it can&apos;t give a safe answer it reverts, so your app pauses
+            price through. While it is closed it returns Prevu&apos;s safe value, the lower edge of its band. When it can&apos;t give a safe answer it reverts, so your app pauses
             instead of lending against a stale price.
           </p>
         </div>

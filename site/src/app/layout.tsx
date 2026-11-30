@@ -11,9 +11,9 @@ const sans = Inter_Tight({ subsets: ["latin"], weight: ["400", "500", "600", "70
 const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-mono" });
 
 export const metadata: Metadata = {
-  title: { default: "Prevu: what a tokenized stock is worth while Wall Street is closed", template: "%s · Prevu" },
+  title: { default: "Prevu: a safe price for tokenized stocks while Wall Street is closed", template: "%s · Prevu" },
   description:
-    "Weekend and holiday fair values, with a safe lower band, for Base's tokenized stocks. A Chainlink-compatible feed lenders can read while the official price is frozen.",
+    "A safe value for Base's tokenized stocks on weekends and holidays, when the official price is frozen: a Chainlink-compatible feed lenders can value collateral at, measured against every reopen.",
 };
 export const viewport: Viewport = { themeColor: [{ color: "#eeece6" }] };
 

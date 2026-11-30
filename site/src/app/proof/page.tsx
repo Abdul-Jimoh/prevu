@@ -26,8 +26,9 @@ export default function Proof() {
           <span className="tag">Proof</span>
           <h1 style={{ marginTop: 14 }}>Does it work? The numbers, misses included</h1>
           <p className="lede">
-            Two questions matter to a lender. Is Prevu&apos;s estimate closer to where the stock reopens than the frozen price?
-            And does its lower band stay below the reopen, so collateral isn&apos;t over-valued? Every number on this page is
+            Two questions matter to a lender, and the first matters most. Does Prevu&apos;s safe value (the lower band) stay below
+            where the stock reopens, so collateral isn&apos;t over-valued? And is its estimate closer to the reopen than the frozen
+            price? Every number on this page is
             produced by the code in the repository from recorded on-chain and exchange data.
           </p>
         </div>

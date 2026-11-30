@@ -15,8 +15,8 @@ export default function Live() {
             <span className="tag live">Live on Base Sepolia</span>
             <h1 style={{ marginTop: 14 }}>Ten stocks, priced through the weekend</h1>
             <p className="lede">
-              While the US market is closed, Prevu publishes a fair value and band for each stock every 30 minutes. This page
-              reads them straight from the chain.
+              While the US market is closed, Prevu publishes an estimate, a safe range and the safe value lenders use for each
+              stock every 30 minutes. This page reads them straight from the chain.
             </p>
           </div>
           <MarketReadout />

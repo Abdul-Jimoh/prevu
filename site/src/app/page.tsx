@@ -33,10 +33,12 @@ export default function Home() {
           <p className="word" aria-hidden="true">prevu</p>
           <div className="hero-head">
             <div>
-              <h1>What a tokenized stock is worth while Wall Street is closed.</h1>
+              <h1>A safe price for tokenized stocks while Wall Street is closed.</h1>
               <p className="lede">
-                Stock tokens on Base trade all weekend, but their official prices stop on Friday night. Prevu estimates the real
-                value until Monday, with a safe range lenders can rely on.
+                Stock tokens on Base trade all weekend, but their official prices stop on Friday night. Every 30 minutes until the
+                reopen, Prevu publishes a safe value: what a lender can count each token as worth. Tested on every closure since the
+                tokens launched, it over-valued collateral {pct(l24.prevu.overValuedPct, 0)} of the time a day before the reopen; the frozen
+                price did {pct(l24.frozen.overValuedPct, 0)} of the time.
               </p>
               <div className="row-btns">
                 <Link className="btn" href="/live/">See today&apos;s estimates</Link>
@@ -65,14 +67,14 @@ export default function Home() {
           <span className="arrow" aria-hidden="true" />
           <div className="node core">
             <span className="k">Prevu</span>
-            <h3>An estimate and a safe range</h3>
-            <p>Each source counts by how accurate it has been. The range widens the longer the market is shut.</p>
+            <h3>A safe value, every 30 minutes</h3>
+            <p>An estimate, plus a range for where the stock will reopen. The bottom of the range is the safe value. Each source counts by how accurate it has been.</p>
           </div>
           <span className="arrow" aria-hidden="true" />
           <div className="node">
             <span className="k">On Base</span>
             <h3>A price feed</h3>
-            <p>Official price while the market is open; the bottom of the safe range while it is closed.</p>
+            <p>Official price while the market is open; Prevu&apos;s safe value while it is closed.</p>
           </div>
           <span className="arrow" aria-hidden="true" />
           <div className="node">
@@ -115,7 +117,7 @@ export default function Home() {
         <div className="bars">
           <div><span className="lbl">Official price<small>what lenders read today</small></span><span className="track"><span className="fill" style={{ width: `${l24.frozen.overValuedPct}%`, display: "block" }} /></span><span className="v">{pct(l24.frozen.overValuedPct, 0)}</span></div>
           <div><span className="lbl">Fixed weekend discount<small>learned from past weekends</small></span><span className="track"><span className="fill" style={{ width: `${l24.haircut.overValuedPct}%`, display: "block" }} /></span><span className="v">{pct(l24.haircut.overValuedPct, 0)}</span></div>
-          <div><span className="lbl">Prevu&apos;s safe range<small>its bottom edge</small></span><span className="track"><span className="fill us" style={{ width: `${l24.prevu.overValuedPct}%`, display: "block" }} /></span><span className="v">{pct(l24.prevu.overValuedPct, 0)}</span></div>
+          <div><span className="lbl">Prevu&apos;s safe value<small>the bottom of its safe range</small></span><span className="track"><span className="fill us" style={{ width: `${l24.prevu.overValuedPct}%`, display: "block" }} /></span><span className="v">{pct(l24.prevu.overValuedPct, 0)}</span></div>
         </div>
         <p className="note">Measured 24 hours before each reopen. The reopen landed inside Prevu&apos;s range {Math.round(Math.min(...cov))}–{Math.round(Math.max(...cov))}% of the time, depending on how far out. The cost: Prevu lends about one percentage point less than the fixed discount.</p>
         <p className="bridge"><Link href="/proof/">All the results, misses included →</Link></p>
