@@ -42,7 +42,7 @@ p { margin: 0 0 12px; max-width: 68ch; }
 .tag.live { color: var(--band-ink); }
 
 /* nav: four columns on the sheet's grid */
-.nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--rule); }
+.nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--rule); position: relative; z-index: 2; }
 .nav a {
   display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 16px; border-left: 1px solid var(--rule);
   text-decoration: none; font-size: 15px; font-weight: 500; color: var(--mute);
@@ -57,6 +57,7 @@ p { margin: 0 0 12px; max-width: 68ch; }
 .word {
   font-weight: 700; letter-spacing: -.065em; font-size: clamp(86px, 19vw, 270px);
   line-height: .78; padding: .1em 0 .2em; margin: 0 0 0 -.04em; /* room below for the p's descender */
+  pointer-events: none; /* its glyphs reach above the line box, over the nav */
 }
 .hero-head { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 24px; padding-block: 22px 26px; border-top: 1px solid var(--rule); }
 .hero-head .lede { margin-top: 14px; }
@@ -88,6 +89,7 @@ p { margin: 0 0 12px; max-width: 68ch; }
 :is(.legend, .explain) .l-band { background: var(--band-fill); border-radius: 2px; }
 :is(.legend, .explain) .l-fair { height: 2px; background: var(--ink); vertical-align: 3px; }
 :is(.legend, .explain) .l-frozen { height: 0; border-top: 2px dashed var(--frozen); vertical-align: 3px; }
+:is(.legend, .explain) .l-low { height: 2px; background: var(--band-ink); vertical-align: 3px; }
 :is(.legend, .explain) .l-dot { width: 10px; border-radius: 50%; background: var(--band-ink); }
 .readcells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--rule); }
 .readcells > div { padding: 12px 16px 12px 0; }
@@ -145,7 +147,7 @@ tr[aria-selected="true"] td:first-child { box-shadow: inset 3px 0 0 var(--band-i
 .seg { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .seg button {
   min-height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--rule); background: transparent; color: var(--mute);
-  font: 500 13px var(--font-mono), monospace; cursor: pointer;
+  font: 500 13px var(--font-mono), monospace; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
 }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 
@@ -190,12 +192,11 @@ pre {
 .ticker .tk b { font-weight: 600; font-size: 14px; }
 .ticker .tk small { font-size: 12px; color: var(--mute); }
 
-.explain { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 24px; padding: 4px 0 18px; }
-.explain > div { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 2px 8px; align-items: center; }
+.explain { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 14px 24px; padding: 4px 0 18px; }
+.explain > div { display: grid; grid-template-columns: 22px minmax(0, 1fr); grid-template-rows: 22px auto; gap: 2px 8px; align-items: center; }
 .explain i { display: inline-block; width: 18px; height: 10px; }
 .explain b { font-weight: 600; font-size: 15px; }
 .explain span { grid-column: 2; font-size: 13.5px; color: var(--mute); line-height: 1.4; }
-@media (max-width: 900px) { .explain { grid-template-columns: 1fr 1fr; } }
 .verdict { font-size: 16px; margin: 14px 0 0; padding: 12px 16px; border-left: 3px solid var(--band-ink); background: var(--card); border-radius: 0 8px 8px 0; max-width: none; }
 
 .chapter { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 24px 48px; }
@@ -204,6 +205,7 @@ pre {
 .chapter .rail h2 { font-size: clamp(26px, 2.6vw, 36px); margin: 0 0 12px; }
 .chapter .rail p { color: var(--mute); font-size: 16px; }
 @media (max-width: 900px) { .chapter { grid-template-columns: 1fr; } .chapter .rail { position: static; } }
+.vault-state { font-size: 16px; margin: 0 0 16px; padding: 12px 16px; border-left: 3px solid var(--rule); background: var(--card); border-radius: 0 8px 8px 0; max-width: none; }
 .bridge { margin-top: 34px; font-size: 17px; color: var(--mute); }
 .bridge a { color: var(--ink); }
 

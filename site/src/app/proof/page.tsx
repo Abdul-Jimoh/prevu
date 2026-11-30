@@ -160,7 +160,8 @@ export default function Proof() {
           <div className="rows" style={{ marginTop: 18 }}>
             <div><span>Small samples</span><span>The tokens launched in August 2026, so the backtest has {BACKTEST.closures} closures. The live record so far is {LIVE.length === 1 ? "one quiet holiday" : `${LIVE.length} closures`}. A 100% hit rate on a calm day says the band held, not that it is right-sized.</span></div>
             <div><span>Wide bands</span><span>Bands run around 5–6% wide in the backtest, and wider for some stocks. NVDA&apos;s live band was 14% wide, and its estimate was closer than the frozen price only a fifth of the time over Thanksgiving.</span></div>
-            <div><span>Big weekends</span><span>No closure so far had a large shock. The design targets that case; the record doesn&apos;t show it yet.</span></div>
+            <div><span>Early in a weekend</span><span>Over the weekend of Nov 27, more than a day before the reopen, the estimate was closer than the frozen price only a quarter of the time. Its safe value still stayed below every reopen, so lenders were covered, but that far out the estimate itself adds little.</span></div>
+            <div><span>Big weekends</span><span>The largest move so far was Sandisk&apos;s 4.7% over the weekend of Nov 27, which its band (about 15% wide) held. No closure has had a market-wide shock yet. The design targets that case; the record doesn&apos;t show it.</span></div>
             <div><span>Publisher</span><span>One testnet key publishes. A production version needs several independent publishers and a signed data trail.</span></div>
             <div><span>Data</span><span>Hyperliquid doesn&apos;t serve old trade history, so the backtest relies on copies captured during the build. They are published with the repository.</span></div>
           </div>

@@ -25,3 +25,4 @@ contracts/deployments/31337.json
 estimator/results/live/
 logs/
 contracts/deployments/test.json
+*.tsbuildinfo

@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { ClosureChart } from "@/components/ClosureChart";
 import { MarketReadout } from "@/components/MarketReadout";
 import { Reveal } from "@/components/Reveal";
+import { Replay } from "@/components/Replay";
 import { VaultLive } from "@/components/VaultLive";
 import { Weekend } from "@/components/Weekend";
-import { BACKTEST, lenderAt, THANKSGIVING as T, unix } from "@/lib/data";
+import { BACKTEST, lenderAt, LIVE } from "@/lib/data";
 import { pct } from "@/lib/site";
 
 const l24 = lenderAt(24);
@@ -88,28 +88,24 @@ export default function Home() {
           <div className="chapter" style={{ marginBottom: 28 }}>
             <div className="rail">
               <span className="no">03</span>
-              <h2>One real weekend, replayed</h2>
+              <h2>Tested live, before the answer was known</h2>
             </div>
-            <p className="lede" style={{ alignSelf: "end" }}>
-              Sandisk (SNDK) over Thanksgiving 2026: every estimate Prevu published live, against the price lenders were reading. Drag
-              across the chart to move through the closure.
-            </p>
+            <div style={{ alignSelf: "end" }}>
+              <p className="lede">
+                Since Thanksgiving, Prevu has published its estimates on Base every 30 minutes through every closure, then been scored
+                against where each stock reopened. Nothing could be tuned after the fact, so this is the fairest test there is.
+              </p>
+              <p className="lede">
+                Here is Sandisk (SNDK), the memory-chip maker, in each of the {LIVE.length} closures so far. Drag across the chart to move
+                through it.
+              </p>
+            </div>
           </div>
-          <ClosureChart
-            symbol="SNDK" points={T.series.SNDK!} frozen={T.frozen.SNDK!} reopen={T.reopen.SNDK} explain
-            close={unix(T.closure.close)} reopenAt={unix(T.closure.reopen)}
-            caption="The hatched stretch is a publisher outage: the computer running it slept. It now runs on a server. All ten stocks are on the Proof page."
-          />
-          <div className="stats" style={{ marginTop: 30 }}>
-            <div><b className="num">{T.overall.estimates}</b><span>estimates published live over the holiday, across 10 stocks</span></div>
-            <div><b className="num">{T.overall.inBandPct}%</b><span>had the reopen price inside their safe range</span></div>
-            <div><b className="num">{(T.overall.medianAbsErrBps / 100).toFixed(2)}%</b><span>typical distance from the reopen, Prevu</span></div>
-            <div><b className="num">{(T.overall.medianAbsFrozenErrBps / 100).toFixed(2)}%</b><span>typical distance from the reopen, official price</span></div>
-          </div>
+          <Replay />
         </Reveal>
       </section>
 
-      <Chapter no="04" title="Live right now" intro="Two demo lending vaults on Base Sepolia accept a test Strategy (MSTR) token. Same code, same 70% limit. One reads the official price, the other reads Prevu.">
+      <Chapter no="04" title="Ada's two apps, running for real" intro="The example from the top of the page, as two lending contracts on Base Sepolia, Base's test network. Each takes a test Strategy (MSTR) token and lends up to 70% of its value. The code is identical; one reads the official price, the other reads Prevu.">
         <VaultLive />
         <p className="bridge"><Link href="/live/">See all ten stocks live →</Link></p>
       </Chapter>

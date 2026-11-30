@@ -1,15 +1,20 @@
 "use client";
 import { useEffect, useState } from "react";
 import { D, EXPLORER, vaultPrices } from "@/lib/chain";
+import { marketAt } from "@/lib/market";
 import { usd } from "@/lib/site";
+import { useNow } from "./useNow";
 
 type V = Awaited<ReturnType<typeof vaultPrices>>;
+const roughly = (s: number) => { const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), mi = Math.ceil((s % 3600) / 60); return d ? `${d} days ${h} hours` : h ? `${h} hours ${mi} minutes` : `${mi} minutes`; };
 
 /** The two MSTR demo vaults on Base Sepolia, read live: same code, same 70% limit, different price feed. */
 export function VaultLive() {
   const [v, setV] = useState<V | null>(null);
   const [err, setErr] = useState(false);
   const [shares, setShares] = useState(10);
+  const now = useNow(30_000);
+  const m = now === null ? null : marketAt(now);
   useEffect(() => {
     let live = true;
     const load = () => vaultPrices().then((r) => live && (setV(r), setErr(false))).catch(() => live && setErr(true));
@@ -31,6 +36,13 @@ export function VaultLive() {
 
   return (
     <div>
+      {m && (
+        <p className="vault-state">
+          {m.closed
+            ? `The US market is closed, so the two vaults now disagree. The official price is frozen; the Prevu vault values MSTR at Prevu's safe value. It reopens in ${roughly(m.window.reopen - now!)}.`
+            : `The US market is open, so both vaults read the same official price and lend the same. They split when it closes${m.next ? `, in ${roughly(m.next.close - now!)}` : ""}: from then on the official price is frozen and only the Prevu vault follows the stock.`}
+        </p>
+      )}
       <div className="toggle" role="group" aria-label="Strategy (MSTR) tokens deposited">
         {[1, 10, 100].map((n) => (
           <button key={n} type="button" aria-pressed={shares === n} onClick={() => setShares(n)}>Deposit {n} MSTR</button>
@@ -43,7 +55,7 @@ export function VaultLive() {
       <p className="note">
         {err
           ? "Couldn't reach Base Sepolia just now; retrying every minute."
-          : "The most each vault would lend, read from Base Sepolia every minute. Both run the same code with a 70% limit; only the price feed differs. While the market is open, both read the official price and lend the same."}
+          : "The most each vault would lend, read from Base Sepolia every minute. If Prevu has no fresh estimate, its vault stops lending instead of guessing."}
       </p>
     </div>
   );

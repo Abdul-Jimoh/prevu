@@ -66,7 +66,15 @@ export function ClosureChart({ symbol, points, frozen, close, reopenAt, reopen, 
   const cur = points[Math.min(i, points.length - 1)]!;
   const band = points.map((p) => `${x(p[0])},${y(p[3])}`).join(" ") + " " + [...points].reverse().map((p) => `${x(p[0])},${y(p[2])}`).join(" ");
   const fair = points.map((p) => `${x(p[0])},${y(p[1])}`).join(" ");
+  const low = points.map((p) => `${x(p[0])},${y(p[2])}`).join(" ");
   const lx = x(end) + 10;
+  // Direct labels at the right edge, nudged apart so they never overlap.
+  const endLabels = [
+    { text: `Official $${usd(frozen)}`, v: frozen, fill: "var(--mute)" },
+    ...(reopen !== undefined ? [{ text: `Reopen $${usd(reopen)}`, v: reopen, fill: "var(--ink)" }] : []),
+    { text: `Safe value $${usd(points.at(-1)![2])}`, v: points.at(-1)![2], fill: "var(--ink)" },
+  ].map((l) => ({ ...l, y: y(l.v) + 4 })).sort((a, b) => a.y - b.y);
+  for (let k = 1; k < endLabels.length; k++) endLabels[k]!.y = Math.max(endLabels[k]!.y, endLabels[k - 1]!.y + 16);
   const inBand = reopen !== undefined && reopen >= points.at(-1)![2] && reopen <= points.at(-1)![3];
 
   const onMove = (ev: React.PointerEvent<SVGSVGElement>) => {
@@ -82,16 +90,18 @@ export function ClosureChart({ symbol, points, frozen, close, reopenAt, reopen, 
     <figure style={{ margin: 0 }}>
       {explain ? (
         <div className="explain" aria-hidden="true">
-          <div><i className="l-frozen" /><b>Official price</b><span>Frozen at the last close. What lenders read today.</span></div>
-          <div><i className="l-fair" /><b>Prevu estimate</b><span>Its best guess at the real value, every 30 minutes.</span></div>
-          <div><i className="l-band" /><b>Safe range</b><span>Where the stock should reopen. Lenders use the bottom edge.</span></div>
-          {reopen !== undefined && <div><i className="l-dot" /><b>Reopen</b><span>The first official price once the market opened.</span></div>}
+          <div><i className="l-frozen" /><b>Official price</b><span>Stuck at the last close until the market reopens. What lenders read today.</span></div>
+          <div><i className="l-fair" /><b>Prevu estimate</b><span>Its best guess at what the stock is worth right now, updated every 30 minutes.</span></div>
+          <div><i className="l-band" /><b>Safe range</b><span>Where the stock will most likely reopen. Wider means less sure.</span></div>
+          <div><i className="l-low" /><b>Safe value</b><span>The bottom of the range. A lender on Prevu counts each token as worth this.</span></div>
+          {reopen !== undefined && <div><i className="l-dot" /><b>Reopen</b><span>Where the stock actually opened: the test for every line.</span></div>}
         </div>
       ) : (
         <div className="legend" aria-hidden="true">
           <span><i className="l-frozen" />Official price (frozen)</span>
           <span><i className="l-fair" />Prevu estimate</span>
           <span><i className="l-band" />Safe range</span>
+          <span><i className="l-low" />Safe value</span>
           {reopen !== undefined && <span><i className="l-dot" />Reopen</span>}
         </div>
       )}
@@ -106,7 +116,7 @@ export function ClosureChart({ symbol, points, frozen, close, reopenAt, reopen, 
             {ticks(lo, hi).map((v) => (
               <g key={v}>
                 <line x1={0} x2={w} y1={y(v)} y2={y(v)} stroke="var(--rule)" />
-                <text x={w - 2} y={y(v) - 5} textAnchor="end" fill="var(--mute)">{usd(v, v >= 1000 ? 0 : v >= 100 ? 0 : 2)}</text>
+                <text x={w - 2} y={y(v) - 5} textAnchor="end" fill="var(--mute)">${usd(v, v >= 100 ? 0 : 2)}</text>
               </g>
             ))}
             {gaps.map(([a, b]) => (
@@ -116,6 +126,7 @@ export function ClosureChart({ symbol, points, frozen, close, reopenAt, reopen, 
               </g>
             ))}
             <polygon points={band} fill="var(--band-fill)" />
+            <polyline points={low} fill="none" stroke="var(--band-ink)" strokeWidth="2" strokeLinejoin="round" />
             <line x1={x(close)} x2={x(end)} y1={y(frozen)} y2={y(frozen)} stroke="var(--frozen)" strokeWidth="2" strokeDasharray="6 5" />
             <polyline points={fair} fill="none" stroke="var(--ink)" strokeWidth="2" strokeLinejoin="round" />
             <line x1={x(cur[0])} x2={x(cur[0])} y1={m.t} y2={H - m.b} stroke="var(--mute)" strokeWidth="1" />
@@ -123,8 +134,7 @@ export function ClosureChart({ symbol, points, frozen, close, reopenAt, reopen, 
             {reopen !== undefined && <circle cx={x(end)} cy={y(reopen)} r="7" fill="var(--band-ink)" stroke="var(--bg)" strokeWidth="3" />}
             {!narrow && (
               <>
-                <text x={lx} y={y(frozen) + (reopen !== undefined && reopen > frozen ? 16 : -8)} fill="var(--mute)">Frozen {usd(frozen)}</text>
-                {reopen !== undefined && <text x={lx} y={y(reopen) + (reopen > frozen ? -8 : 18)} fill="var(--ink)">Reopen {usd(reopen)}</text>}
+                {endLabels.map((l) => <text key={l.text} x={lx} y={l.y} fill={l.fill}>{l.text}</text>)}
               </>
             )}
             <text x={m.l} y={m.t - 10} fill="var(--mute)">{named(symbol)}</text>
@@ -142,10 +152,10 @@ export function ClosureChart({ symbol, points, frozen, close, reopenAt, reopen, 
         <span className="when">{nyTime(cur[0], true)} ET · {((reopenAt - cur[0]) / 3600).toFixed(1)} h before reopen</span>
       </div>
       <div className="readcells">
-        <div><small>Official price</small><b>{usd(frozen)}</b></div>
-        <div><small>Prevu estimate</small><b>{usd(cur[1])}</b></div>
-        <div><small>Safe range</small><b>{usd(cur[2])} – {usd(cur[3])}</b></div>
-        <div><small>{reopen !== undefined ? "Reopened at" : "Estimate vs official"}</small><b>{reopen !== undefined ? usd(reopen) : `${cur[1] >= frozen ? "+" : ""}${(((cur[1] - frozen) / frozen) * 100).toFixed(2)}%`}</b></div>
+        <div><small>Official price</small><b>${usd(frozen)}</b></div>
+        <div><small>Prevu estimate</small><b>${usd(cur[1])}</b></div>
+        <div><small>Safe value (lenders use)</small><b>${usd(cur[2])}</b></div>
+        <div><small>{reopen !== undefined ? "Reopened at" : "Estimate vs official"}</small><b>{reopen !== undefined ? `$${usd(reopen)}` : `${cur[1] >= frozen ? "+" : ""}${(((cur[1] - frozen) / frozen) * 100).toFixed(2)}%`}</b></div>
         {lend && (
           <>
             <div><small>Lent on {lend.shares} shares, official price</small><b>${usd(frozen * lend.shares * lend.ltv, 0)}</b></div>
@@ -156,9 +166,9 @@ export function ClosureChart({ symbol, points, frozen, close, reopenAt, reopen, 
       {reopen !== undefined && (
         <p className="verdict" aria-live="polite">
           {(() => {
-            const off = (v: number) => Math.abs(((v - reopen) / reopen) * 100).toFixed(2);
-            const inside = reopen >= cur[2] && reopen <= cur[3];
-            return `At this moment the official price was ${off(frozen)}% away from where ${symbol} reopened; Prevu's estimate was ${off(cur[1])}% away, and the reopen landed ${inside ? "inside" : "outside"} its safe range.`;
+            const off = (v: number) => `${Math.abs(((v - reopen) / reopen) * 100).toFixed(2)}% ${v > reopen ? "more" : "less"} than it turned out to be worth`;
+            const over = cur[2] > reopen;
+            return `At this moment a lender on the official price counted each ${symbol} token as $${usd(frozen)}, ${off(frozen)}. A lender on Prevu counted it as $${usd(cur[2])}, ${off(cur[2])}${over ? ": over-valued, the case the safe value is built to keep rare." : ", so the loan stayed covered."}`;
           })()}
         </p>
       )}
