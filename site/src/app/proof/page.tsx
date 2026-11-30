@@ -185,7 +185,7 @@ export default function Proof() {
             <div><span>Big weekends</span><span>The largest move so far was Sandisk&apos;s 4.7% over the weekend of Nov 27, which its band (about 15% wide) held. No closure has had a market-wide shock yet. The design targets that case; the record doesn&apos;t show it.</span></div>
             <div><span>Thin weekend pools</span><span>A trader could push a small Base pool&apos;s price around on a weekend. Pools are vetted against the official price while the market is open, and a pushed-down price only lowers the safe value, but a protocol should still liquidate with care on weekend prices.</span></div>
             <div><span>Publisher</span><span>One testnet key publishes. A production version needs several independent publishers and a signed data trail.</span></div>
-            <div><span>Data</span><span>Hyperliquid doesn&apos;t serve old trade history, so the backtest relies on copies captured during the build. A SHA-256 manifest of every file is in the repository (data/MANIFEST.sha256); the files themselves are in the repository&apos;s data release.</span></div>
+            <div><span>Data</span><span>Hyperliquid doesn&apos;t serve old trade history, so the backtest relies on copies captured during the build. A SHA-256 manifest of every file is in the repository (data/MANIFEST.sha256). The on-chain feed and Base exchange data are in the repository&apos;s data release; the Hyperliquid candles are Hyperliquid&apos;s data and are not redistributed.</span></div>
           </div>
         </div>
       </section>

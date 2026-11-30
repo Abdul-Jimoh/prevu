@@ -156,9 +156,12 @@ pnpm test                                     # estimator tests
 pnpm --filter @prevu/site dev                 # the site on localhost:3000, reads Base Sepolia directly
 ```
 
-To rerun the backtest, download the raw data snapshot (about 360 MB) from the
-[data release](https://github.com/Abdul-Jimoh/prevu/releases/tag/data-2026-11-30). Hyperliquid doesn't serve old trade
-history, so the snapshot holds copies captured during the build.
+To rerun the backtest, download the raw data snapshot (about 350 MB) from the
+[data release](https://github.com/Abdul-Jimoh/prevu/releases/tag/data-2026-11-30): the official Chainlink rounds, the
+Base DEX swaps and the vetted pool lists, all read from Base mainnet. It doesn't include the Hyperliquid candles the
+perp signal uses: that is Hyperliquid's data, not ours to redistribute. `node scripts/capture-hl-candles.mjs` fetches
+them, but Hyperliquid's API only keeps about the last 5,000 candles per interval, so the earliest closures' perp
+history can't be fetched again. `data/MANIFEST.sha256` still pins every candle file the published results used.
 
 ```sh
 tar -xJf prevu-data-raw-2026-11-30.tar.xz -C data   # creates data/raw/
