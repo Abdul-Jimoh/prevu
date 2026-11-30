@@ -156,11 +156,18 @@ pnpm test                                     # estimator tests
 pnpm --filter @prevu/site dev                 # the site on localhost:3000, reads Base Sepolia directly
 ```
 
-To rerun the backtest, put the raw data snapshot in `data/raw/` (check it with `node scripts/data-manifest.mjs
---check`), then run `pnpm backtest` and `pnpm --filter @prevu/estimator exec tsx src/analysis/lender.ts`. Hyperliquid
-doesn't serve old trade history, so the snapshot holds copies captured during the build; it will be attached to a
-GitHub release of this repository. The repository map is in
-[AGENTS.md](AGENTS.md).
+To rerun the backtest, download the raw data snapshot (about 360 MB) from the
+[data release](https://github.com/Abdul-Jimoh/prevu/releases/tag/data-2026-11-30). Hyperliquid doesn't serve old trade
+history, so the snapshot holds copies captured during the build.
+
+```sh
+tar -xJf prevu-data-raw-2026-11-30.tar.xz -C data   # creates data/raw/
+node scripts/data-manifest.mjs --check              # every file must match data/MANIFEST.sha256
+pnpm backtest                                       # several minutes
+pnpm --filter @prevu/estimator exec tsx src/analysis/lender.ts
+```
+
+The repository map is in [AGENTS.md](AGENTS.md).
 
 ## Scope
 
