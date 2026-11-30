@@ -4,7 +4,9 @@
     "reopen": "2026-11-27T01:00:00.000Z",
     "kind": "holiday"
   },
-  "note": "Every estimate published live on Base Sepolia during the closure, scored against the first Base mainnet Chainlink round after the reopen. The frozen price is the last official round before the close.",
+  "note": "Every estimate published live on Base Sepolia during the closure and on-chain before the reopen (lateAfterReopen counts those posted later, which are not scored), scored against the first Base mainnet Chainlink round after the reopen. The frozen price is the last official round before the close.",
+  "lateAfterReopen": 0,
+  "firstAsOf": "2026-11-26T07:50:23.000Z",
   "overall": {
     "estimates": 338,
     "inBandPct": 100,

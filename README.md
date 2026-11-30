@@ -78,7 +78,7 @@ the reopen:
 
 | Before reopen | Cases | Prevu typical error | Frozen typical error | Prevu closer | Reopen inside band | Reopen below safe value | Band width |
 |---|---|---|---|---|---|---|---|
-| 47 h | 120 | 0.59% | 0.61% | 60% | 82% | 5.8% | 3.4% |
+| 47 h | 120 | 0.59% | 0.61% | 60% | 83% | 5.8% | 3.4% |
 | 42 h | 120 | 0.59% | 0.61% | 50% | 86% | 4.2% | 3.7% |
 | 36 h | 120 | 0.62% | 0.61% | 48% | 82% | 5.8% | 3.6% |
 | 24 h | 120 | 0.56% | 0.61% | 51% | 78% | 5.8% | 3.7% |
@@ -101,7 +101,8 @@ value as a share of the reopen value.
 | 6 h | 160 | 30.6% | 11.9% | 3.8% | 1.2% | 96.9% / 97.6% |
 | 1 h | 160 | 30.6% | 11.9% | 3.8% | 0.0% | 96.9% / 97.8% |
 
-A day or more out, Prevu is about as safe as a strict fixed discount and gives slightly more credit. Its edge is the
+A day or more out, Prevu over-values about as often as a strict fixed discount, misses by more at its worst (3.95%
+against 2.83% at 47 hours), and gives slightly more credit. Its edge is the
 run-up to the reopen, when it over-values less often and still gives more credit, and the moment it has no fresh
 estimate, when the feed reverts instead of guessing.
 
@@ -112,26 +113,31 @@ then scored after the reopen.
 | Closure | Estimates | Reopen inside band | Closer than frozen | Typical error, Prevu vs frozen |
 |---|---|---|---|---|
 | Thanksgiving 2026 (Nov 25 – 26) | 338 | 100% | 81% | 0.15% vs 0.42% |
-| Weekend of Nov 27 – 29 | 934 | 100% | 47% | 1.00% vs 1.04% |
+| Weekend of Nov 27 – 29 | 924 | 100% | 47% | 1.01% vs 1.04% |
 
 The weekend was a mixed result: more than a day before the reopen the estimate was closer than the frozen price only
-25% of the time, and in the last 12 hours 89% of the time. The safe value stayed below every reopen in both closures.
+25% of the time, and in the last 12 hours 88% of the time. The safe value stayed below every reopen in both closures.
+Only estimates on-chain before the reopen are scored (10 weekend estimates posted after it are left out). Over
+Thanksgiving the publisher's first estimate came 6 h 50 min after the close, so that closure has no estimates for its
+first hours.
 
 ## What isn't proven yet
 
 - **Small samples.** 18 backtest closures and 2 live ones. A 100% hit rate over two closures says the band held, not
   that it is right-sized.
-- **No market-wide shock yet.** The largest move so far was Sandisk's 4.7% over the weekend of Nov 27, inside its band
-  (about 15% wide).
-- **Early in a weekend the estimate adds little.** Far from the reopen it is only slightly better than the frozen
+- **No market-wide shock yet.** The largest move in the backtest was Strategy (MSTR) falling 5.4% over the weekend of
+  Nov 13. For the first day, before the weekend markets moved, Prevu's safe value sat up to 4% above the reopen; from a
+  day out it was below.
+- **Early in a weekend the estimate adds little.** Far from the reopen it is no better than the frozen
   price; the safe value is what protects the lender.
 - **Calibration far from the reopen.** Once fitted, the band held 78–86% of reopens a day or more out, short of its 90%
   target, and up to 5.8% fell below the safe value against about 5% intended.
 - **Thin weekend pools.** A trader could push a small Base pool's price around on a weekend. Pools are vetted against
-  the official price while the market is open, and a pushed-down price only lowers the safe value, but liquidations
-  on weekend prices need care.
-- **One publisher.** A testnet key posts every estimate. Production needs several independent publishers and a signed
-  data trail.
+  the official price while the market is open, and the perpetual market counts alongside them, but a pushed-up price
+  would raise the estimate and the safe value, the direction that hurts a lender. Nothing on-chain checks for it
+  beyond the band's width limit.
+- **One key.** A testnet key posts every estimate and also owns the oracle (it sets the calendar and the publisher).
+  Production needs separate owner and publisher keys, several independent publishers and a signed data trail.
 - **Testnet tokens.** The vault's tokens are test stand-ins; the official feeds on Sepolia replay Base mainnet's
   Chainlink rounds with their original values and times.
 

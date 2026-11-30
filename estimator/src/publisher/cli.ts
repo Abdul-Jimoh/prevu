@@ -5,7 +5,7 @@
 //   estimate   print the estimates for now (or --at) without touching the chain
 //   windows    append the calendar's closed windows to the oracle
 //   replay     replay recorded Base mainnet rounds into the official-feed stand-ins (fresh replays start --since days ago)
-//   publish    compute and post estimates (refuses when the market is open, the data is stale, or > 36 h before the reopen)
+//   publish    compute and post estimates (refuses when the market is open, the data is stale, or > 48 h before the reopen)
 //   tick       windows + replay + publish (if the market is closed)
 // Env (from .env.local at the repo root): PRIVATE_KEY (testnet), PREVU_RPC, PREVU_CHAIN_ID (84532 or 31337).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";

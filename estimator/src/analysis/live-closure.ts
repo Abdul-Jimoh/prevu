@@ -32,6 +32,7 @@ type Row = {
   frozen: number; reopen: number; reopenAt: number; errBps: number; frozenErrBps: number; inBand: boolean; bandWidthPct: number;
 };
 const rows: Row[] = [];
+let late = 0;
 for (const s of SYMBOLS) {
   const rounds = (JSON.parse(readFileSync(join(RAW, "feeds", `${s}.json`), "utf8")) as { rounds: { answer: string; updatedAt: number }[] }).rounds;
   const frozenRound = rounds.filter((r) => r.updatedAt < w.close).at(-1)!;
@@ -43,6 +44,8 @@ for (const s of SYMBOLS) {
     const e = (await pub.readContract({ address: d.oracle, abi: ORACLE_ABI, functionName: "estimate", args: [d[s].token, r] })) as Est;
     if (Number(e.asOf) < w.close) break; // older closures
     if (Number(e.asOf) >= w.reopen) continue;
+    // Only estimates on-chain before the reopen count: one posted later can't show it was made without the answer.
+    if (Number(e.publishedAt) >= w.reopen) { late++; continue; }
     const fair = px(e.fair), lower = px(e.lower), upper = px(e.upper);
     rows.push({
       symbol: s, round: Number(r), asOf: Number(e.asOf), hoursBeforeReopen: Math.round((w.reopen - Number(e.asOf)) / 360) / 10,
@@ -54,6 +57,7 @@ for (const s of SYMBOLS) {
 }
 rows.sort((a, b) => a.asOf - b.asOf || a.symbol.localeCompare(b.symbol));
 
+if (late) console.log(`${late} estimates posted on-chain after the reopen: not scored`);
 const summarise = (rs: typeof rows) => ({
   estimates: rs.length,
   inBandPct: Math.round((1000 * rs.filter((r) => r.inBand).length) / rs.length) / 10,
@@ -65,7 +69,9 @@ const summarise = (rs: typeof rows) => ({
 const buckets = [[0, 1], [1, 6], [6, 12], [12, 24], [24, 48]] as const;
 const out = {
   closure: { close: new Date(w.close * 1000).toISOString(), reopen: new Date(w.reopen * 1000).toISOString(), kind: w.kind },
-  note: "Every estimate published live on Base Sepolia during the closure, scored against the first Base mainnet Chainlink round after the reopen. The frozen price is the last official round before the close.",
+  note: "Every estimate published live on Base Sepolia during the closure and on-chain before the reopen (lateAfterReopen counts those posted later, which are not scored), scored against the first Base mainnet Chainlink round after the reopen. The frozen price is the last official round before the close.",
+  lateAfterReopen: late,
+  firstAsOf: rows.length ? new Date(rows[0]!.asOf * 1000).toISOString() : null,
   overall: summarise(rows),
   byHoursBeforeReopen: Object.fromEntries(buckets.map(([lo, hi]) => [`${lo}-${hi}h`, rows.filter((r) => r.hoursBeforeReopen > lo && r.hoursBeforeReopen <= hi)])
     .filter(([, rs]) => (rs as typeof rows).length).map(([k, rs]) => [k, summarise(rs as typeof rows)])),

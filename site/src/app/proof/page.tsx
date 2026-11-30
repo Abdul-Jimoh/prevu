@@ -74,7 +74,7 @@ export default function Proof() {
           <BacktestTable rows={B} />
           <p className="note">
             Typical error is the median distance from the first official price after the reopen. The band targets 90% of reopens inside it, so
-            about 5% may fall below the safe value. Far from the reopen, Prevu is only a little better than the frozen price: weekend
+            about 5% may fall below the safe value. Far from the reopen, Prevu&apos;s estimate is no better than the frozen price: weekend
             markets are thin, and most weekends barely move. It gets clearly better as the reopen nears and the perpetual markets fill in.
           </p>
           <h3 style={{ marginTop: 34 }}>Once the band is fitted: the {BACKTEST.trained.closures} closures from {day(BACKTEST.trained.first!.close)}</h3>
@@ -130,7 +130,8 @@ export default function Proof() {
           </p>
           <div className="callout">
             <p style={{ margin: 0 }}>
-              Stated plainly: a day or more before the reopen, Prevu is about as safe as a strict fixed discount and lends slightly more. Its
+              Stated plainly: a day or more before the reopen, Prevu over-values about as often as a strict fixed discount, misses by more at
+              its worst, and lends slightly more. Its
               edge is the run-up to the reopen, when it over-values less often and still lends more, and the moment it has no fresh estimate,
               when its feed stops instead of guessing.
             </p>
@@ -144,7 +145,8 @@ export default function Proof() {
           <h2>Run live on Base Sepolia</h2>
           <p className="lede">
             Out of sample: the model's code was fixed before these closures began. Every estimate was posted on-chain as it was made, then scored after
-            the reopen. The rule that keeps the safe value at or below the lowest live price (see the method below) was added on Nov 30, after both closures.
+            the reopen. The rule that keeps the safe value at or below the lowest live price (see the method below) was added on Nov 30, after both closures. Only estimates on-chain before the reopen are scored. Over Thanksgiving the
+            first estimate came 6 h 50 min after the close, so that closure has none for its first hours.
           </p>
           {LIVE.map((c) => (
             <div key={c.label} style={{ marginTop: 26 }}>
@@ -182,9 +184,9 @@ export default function Proof() {
             <div><span>Small samples</span><span>The tokens launched in August 2026, so the backtest has {BACKTEST.closures} closures. The live record so far is {LIVE.length === 1 ? "one quiet holiday" : `${LIVE.length} closures`}. A 100% hit rate on a calm day says the band held, not that it is right-sized.</span></div>
             <div><span>Wide bands</span><span>Bands run around 5–6% wide in the backtest, and wider for some stocks. NVDA&apos;s live band was 14% wide, and its estimate was closer than the frozen price only a fifth of the time over Thanksgiving.</span></div>
             <div><span>Early in a weekend</span><span>Over the weekend of Nov 27, more than a day before the reopen, the estimate was closer than the frozen price only a quarter of the time. Its safe value still stayed below every reopen, so lenders were covered, but that far out the estimate itself adds little.</span></div>
-            <div><span>Big weekends</span><span>The largest move so far was Sandisk&apos;s 4.7% over the weekend of Nov 27, which its band (about 15% wide) held. No closure has had a market-wide shock yet. The design targets that case; the record doesn&apos;t show it.</span></div>
-            <div><span>Thin weekend pools</span><span>A trader could push a small Base pool&apos;s price around on a weekend. Pools are vetted against the official price while the market is open, and a pushed-down price only lowers the safe value, but a protocol should still liquidate with care on weekend prices.</span></div>
-            <div><span>Publisher</span><span>One testnet key publishes. A production version needs several independent publishers and a signed data trail.</span></div>
+            <div><span>Big weekends</span><span>The largest move in the backtest was Strategy (MSTR) falling 5.4% over the weekend of Nov 13. For the first day, before the weekend markets moved, Prevu&apos;s safe value sat up to 4% above where it reopened; from a day out it was below. No closure has had a market-wide shock yet. The design targets that case; the record doesn&apos;t show it.</span></div>
+            <div><span>Thin weekend pools</span><span>A trader could push a small Base pool&apos;s price around on a weekend. Pools are vetted against the official price while the market is open, and the perpetual market counts alongside them, but a pushed-up price would raise the estimate and the safe value, which is the direction that hurts a lender. Nothing on-chain checks for it beyond the band&apos;s width limit.</span></div>
+            <div><span>Publisher</span><span>One testnet key publishes, and the same key owns the oracle (it sets the calendar and the publisher). A production version needs separate owner and publisher keys, several independent publishers and a signed data trail.</span></div>
             <div><span>Data</span><span>Hyperliquid doesn&apos;t serve old trade history, so the backtest relies on copies captured during the build. A SHA-256 manifest of every file is in the repository (data/MANIFEST.sha256). The on-chain feed and Base exchange data are in the repository&apos;s data release; the Hyperliquid candles are Hyperliquid&apos;s data and are not redistributed.</span></div>
           </div>
         </div>
