@@ -71,8 +71,11 @@ export async function vaultPrices() {
       { address: D.vaultPrevu, abi: VAULT, functionName: "maxLtvBps" },
     ],
   });
+  // maxLtvBps() never reverts, so its failure means the read itself failed (viem marks every call failed when the RPC
+  // request drops). Throw so the caller keeps its last good values, instead of showing both vaults as refusing.
+  if (res[2]!.status !== "success") throw res[2]!.error;
   const val = (r: (typeof res)[number]) => (r.status === "success" ? px(r.result as bigint) : null);
-  return { frozen: val(res[0]!), prevu: val(res[1]!), ltv: res[2]!.status === "success" ? Number(res[2]!.result) / 1e4 : 0.7 };
+  return { frozen: val(res[0]!), prevu: val(res[1]!), ltv: Number(res[2]!.result) / 1e4 };
 }
 
 export const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
