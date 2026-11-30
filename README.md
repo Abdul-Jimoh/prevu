@@ -128,8 +128,8 @@ first hours.
 - **No market-wide shock yet.** The largest move in the backtest was Strategy (MSTR) falling 5.4% over the weekend of
   Nov 13. For the first day, before the weekend markets moved, Prevu's safe value sat up to 4% above the reopen; from a
   day out it was below.
-- **Early in a weekend the estimate adds little.** Far from the reopen it is closer than the frozen
-  price only about half the time; the safe value is what protects the lender.
+- **Early in a weekend the estimate adds little.** Far from the reopen (36 to 47 hours) it is closer than
+  the frozen price in only 48–61% of cases; the safe value is what protects the lender.
 - **Calibration far from the reopen.** Once fitted, the band held 78–86% of reopens a day or more out, short of its 90%
   target, and up to 5.8% fell below the safe value against about 5% intended.
 - **Thin weekend pools.** A trader could push a small Base pool's price around on a weekend. Pools are vetted against

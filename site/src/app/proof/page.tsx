@@ -74,7 +74,7 @@ export default function Proof() {
           <BacktestTable rows={B} />
           <p className="note">
             Typical error is the median distance from the first official price after the reopen. The band targets 90% of reopens inside it, so
-            about 5% may fall below the safe value. Far from the reopen, Prevu&apos;s estimate is closer than the frozen price only about half the time: weekend
+            about 5% may fall below the safe value. Far from the reopen, Prevu&apos;s estimate is closer than the frozen price in only 48–61% of cases: weekend
             markets are thin, and most weekends barely move. It gets clearly better as the reopen nears and the perpetual markets fill in.
           </p>
           <h3 style={{ marginTop: 34 }}>Once the band is fitted: the {BACKTEST.trained.closures} closures from {day(BACKTEST.trained.first!.close)}</h3>
