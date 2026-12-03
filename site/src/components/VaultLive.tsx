@@ -6,7 +6,8 @@ import { usd } from "@/lib/site";
 import { useNow } from "./useNow";
 
 type V = Awaited<ReturnType<typeof vaultPrices>>;
-const roughly = (s: number) => { const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), mi = Math.ceil((s % 3600) / 60); return d ? `${d} days ${h} hours` : h ? `${h} hours ${mi} minutes` : `${mi} minutes`; };
+const unit = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const roughly = (s: number) => { const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), mi = Math.ceil((s % 3600) / 60); return d ? `${unit(d, "day")} ${unit(h, "hour")}` : h ? `${unit(h, "hour")} ${unit(mi, "minute")}` : unit(mi, "minute"); };
 
 /** The two MSTR demo vaults on Base Sepolia, read live: same code, same 70% limit, different price feed. */
 export function VaultLive() {
