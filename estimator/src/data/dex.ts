@@ -6,7 +6,7 @@
 // Uniswap v2 Swap events carry no post-trade price and no Sync was captured for them, so they are skipped.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { DERIVED, RAW, SYMBOLS, TOKENS, type Symbol } from "./paths.js";
@@ -88,32 +88,30 @@ function chunkFiles(): string[] {
 }
 
 /**
- * Deletes every trades-* cache in `dexDir` except `keep`. Each capture appends to the newest swap chunk, which changes
- * the key, so without this a live publisher leaves a ~170 MB copy behind every round and fills the disk.
+ * Deletes every trade cache in `dexDir` except `keep`, so a new sealed set (or an older cache layout) doesn't leave
+ * a ~170 MB copy behind and fill the disk.
  */
 export function pruneTradeCaches(dexDir: string, keep: string) {
-  for (const d of readdirSync(dexDir)) if (d.startsWith("trades-") && d !== keep) rmSync(join(dexDir, d), { recursive: true, force: true });
+  for (const d of readdirSync(dexDir)) if (/^(trades-|sealed-|chunks$)/.test(d) && d !== keep) rmSync(join(dexDir, d), { recursive: true, force: true });
 }
 
 /**
- * All priced trades per stock, ordered by time. The first call parses every raw chunk (about a minute) and caches
- * the result in data/derived/dex/trades-<key>/, keyed by the chunk files and sizes, the pool lists and this file's
- * source; later calls read the cache.
+ * All priced trades per stock, ordered by time. Captures only ever append to the newest chunk in each swaps folder,
+ * so the older ("sealed") chunks are parsed once into data/derived/dex/sealed-<key>/, keyed by their paths and sizes,
+ * the pool lists and this file's source, and only the newest chunk per folder is parsed on each call. (Re-parsing
+ * every chunk on every publisher run needed more memory and time than the server has.)
  */
 export function loadDexTrades(): Record<Symbol, Series<DexTrade>> {
   const files = chunkFiles();
-  const key = createHash("sha256").update(files.map((f) => `${f.slice(RAW.length)}:${statSync(f).size}`).join("\n"))
+  const newest = new Set([...new Map(files.map((f) => [dirname(f), f])).values()]);
+  const sealed = files.filter((f) => !newest.has(f));
+  const key = createHash("sha256").update(sealed.map((f) => `${f.slice(RAW.length)}:${statSync(f).size}`).join("\n"))
     .update(readFileSync(join(RAW, "pools/pool-tokens.json"))).update(readFileSync(join(RAW, "pools/pools.json")))
     .update(readFileSync(fileURLToPath(import.meta.url))).digest("hex").slice(0, 16);
-  // One file per stock: a single JSON string for every trade could exceed V8's maximum string length.
-  const dir = join(DERIVED, "dex", `trades-${key}`);
-  let bySymbol: Record<string, DexTrade[]>;
-  if (SYMBOLS.every((s) => existsSync(join(dir, `${s}.json.gz`)))) {
-    bySymbol = Object.fromEntries(SYMBOLS.map((s) => [s, JSON.parse(gunzipSync(readFileSync(join(dir, `${s}.json.gz`))).toString())]));
-  } else {
-    const pools = pricedPools();
-    bySymbol = Object.fromEntries(SYMBOLS.map((s) => [s, []]));
-    for (const f of files) {
+  let pools: ReturnType<typeof pricedPools> | undefined;
+  const parse = (fs: string[], into: Record<string, DexTrade[]>) => {
+    pools ??= pricedPools();
+    for (const f of fs) {
       const lines = gunzipSync(readFileSync(f)).toString().split("\n");
       for (let n = 1; n < lines.length; n++) {
         const line = lines[n];
@@ -122,15 +120,23 @@ export function loadDexTrades(): Record<Symbol, Series<DexTrade>> {
         const info = pools.get(r.pool);
         if (!info) continue;
         const tr = toTrade(r, info);
-        if (tr && Number.isFinite(tr.price) && tr.price > 0) bySymbol[info.symbol]!.push(tr);
+        if (tr && Number.isFinite(tr.price) && tr.price > 0) into[info.symbol]!.push(tr);
       }
     }
+  };
+  // One file per stock: a single JSON string for every trade could exceed V8's maximum string length.
+  const dir = join(DERIVED, "dex", `sealed-${key}`);
+  let bySymbol: Record<string, DexTrade[]>;
+  if (SYMBOLS.every((s) => existsSync(join(dir, `${s}.json.gz`)))) {
+    bySymbol = Object.fromEntries(SYMBOLS.map((s) => [s, JSON.parse(gunzipSync(readFileSync(join(dir, `${s}.json.gz`))).toString())]));
+  } else {
+    bySymbol = Object.fromEntries(SYMBOLS.map((s) => [s, []]));
+    parse(sealed, bySymbol);
     mkdirSync(dir, { recursive: true });
-    for (const s of SYMBOLS) {
-      bySymbol[s]!.sort((a, b) => a.block - b.block || a.i - b.i);
-      writeFileSync(join(dir, `${s}.json.gz`), gzipSync(JSON.stringify(bySymbol[s])));
-    }
-    pruneTradeCaches(join(DERIVED, "dex"), `trades-${key}`);
+    for (const s of SYMBOLS) writeFileSync(join(dir, `${s}.json.gz`), gzipSync(JSON.stringify(bySymbol[s])));
+    pruneTradeCaches(join(DERIVED, "dex"), `sealed-${key}`);
   }
+  parse([...newest], bySymbol);
+  for (const s of SYMBOLS) bySymbol[s]!.sort((a, b) => a.block - b.block || a.i - b.i);
   return Object.fromEntries(SYMBOLS.map((s) => [s, new Series(bySymbol[s]!)])) as Record<Symbol, Series<DexTrade>>;
 }
