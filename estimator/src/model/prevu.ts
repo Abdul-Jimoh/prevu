@@ -74,7 +74,15 @@ export function nearestHorizon(h: number): number {
   return HORIZONS_H.reduce((best, x) => (Math.abs(Math.log(x) - lh) < Math.abs(Math.log(best) - lh) ? x : best), HORIZONS_H[0] as number);
 }
 
-export function createPrevu(opts: PrevuOptions = {}): Estimator & { features(ctx: Context): Features } {
+/** Everything train() learns: enough to rebuild a trained model without the training data. */
+export type PrevuState = {
+  variance: Record<number, Record<SignalName, number>>; q: Record<number, number>; qLo: Record<number, number>;
+  qHi: Record<number, number>; beta: number; regimeNow: number;
+};
+
+export function createPrevu(opts: PrevuOptions = {}): Estimator & {
+  features(ctx: Context): Features; state(): PrevuState; load(s: PrevuState): void;
+} {
   // Shipped settings: SHIPPED below, chosen by src/analysis/band-variants.ts on the selection windows only.
   opts = { ...SHIPPED, ...Object.fromEntries(Object.entries(opts).filter(([, v]) => v !== undefined)) };
   const volDays = opts.volDays!;
@@ -130,6 +138,11 @@ export function createPrevu(opts: PrevuOptions = {}): Estimator & { features(ctx
   }
 
   return {
+    state: () => ({ variance, q, qLo, qHi, beta, regimeNow }),
+    load(s: PrevuState) {
+      // JSON turns numeric keys into strings; the lookups below use numbers, which JS coerces, so this is exact.
+      ({ variance, q, qLo, qHi, beta, regimeNow } = s);
+    },
     name: opts.name ?? "prevu",
     description: "Prevu: vetted Base DEX pools and the trade.xyz perp, weighted by past accuracy, with a walk-forward band targeting 90% coverage.",
     features,

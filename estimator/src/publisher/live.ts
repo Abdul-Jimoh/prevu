@@ -1,12 +1,12 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildCases, trainingCases } from "../backtest/harness.js";
 import { Snapshot, type Sources } from "../backtest/snapshot.js";
 import type { Estimate } from "../backtest/types.js";
 import { windowAt, type ClosedWindow } from "../data/calendar.js";
-import { RAW, SYMBOLS, type Symbol } from "../data/paths.js";
+import { DERIVED, RAW, SYMBOLS, type Symbol } from "../data/paths.js";
 import { blockTimestamp } from "../data/time.js";
-import { createPrevu } from "../model/prevu.js";
+import { createPrevu, type PrevuState } from "../model/prevu.js";
 
 /**
  * Estimates further than this before the reopen are refused: the earliest trained horizon is 47 h, so this covers
@@ -87,9 +87,17 @@ export function liveEstimates(src: Sources, t: number, opts: { allowEarly?: bool
     const reason = `${hoursBeforeReopen.toFixed(1)} h before the reopen; estimates start ${MAX_HOURS_BEFORE_REOPEN} h before it`;
     return { estimates: [], refused: SYMBOLS.map((symbol) => ({ symbol, reason })) };
   }
-  const { cases } = buildCases(src, TRAIN_FROM, window.close);
   const prevu = createPrevu();
-  prevu.train!(trainingCases(src, cases, window.close));
+  // Training uses only closures that reopened before this one closed, so it is the same for every estimate in this
+  // closure: train once, keep the learned state, and reuse it (retraining loads every past trade and needs ~750 MB).
+  const cacheFile = join(DERIVED, "model", `prevu-${window.close}.json`);
+  if (existsSync(cacheFile)) prevu.load(JSON.parse(readFileSync(cacheFile, "utf8")) as PrevuState);
+  else {
+    const { cases } = buildCases(src, TRAIN_FROM, window.close);
+    prevu.train!(trainingCases(src, cases, window.close));
+    mkdirSync(join(DERIVED, "model"), { recursive: true });
+    writeFileSync(cacheFile, JSON.stringify(prevu.state()));
+  }
 
   const data = new Snapshot(src, t);
   const estimates: LiveEstimate[] = [];

@@ -116,6 +116,11 @@ describe("short holiday windows", () => {
     const e = prevu.estimate({ symbol: "NVDA", window: { close: CLOSE, reopen: REOPEN, kind: "weekend", days: [] }, lastClose: { t: CLOSE - H, price: 100, round: 1 }, data: new Snapshot(src, REOPEN - 1 * H) })!;
     for (const v of [e.fair, e.lower, e.upper]) expect(Number.isFinite(v)).toBe(true);
     expect(e.lower).toBeLessThan(e.fair);
+    // A model rebuilt from the saved state (as the publisher caches it, through JSON) estimates exactly the same.
+    const copy = createPrevu();
+    copy.load(JSON.parse(JSON.stringify(prevu.state())));
+    const ctx = { symbol: "NVDA" as const, window: { close: CLOSE, reopen: REOPEN, kind: "weekend" as const, days: [] }, lastClose: { t: CLOSE - H, price: 100, round: 1 }, data: new Snapshot(src, REOPEN - 1 * H) };
+    expect(copy.estimate(ctx)).toEqual(prevu.estimate(ctx));
     // And an estimate inside a 24 h holiday window itself.
     const hol = { close: CLOSE, reopen: CLOSE + 24 * H, kind: "holiday" as const, days: [] };
     for (const symbol of ["NVDA", "AAPL"] as const) {
