@@ -13,8 +13,20 @@ function lesson(c: LiveClosure) {
   const late = ["0-1h", "1-6h", "6-12h"].map((k) => h[k]).filter(Boolean);
   const n = late.reduce((a, s) => a + s!.estimates, 0);
   const lateCloser = Math.round(late.reduce((a, s) => a + s!.beatFrozenPct * s!.estimates, 0) / n);
-  const early = h["24-48h"];
-  return `A mixed result. More than a day before the reopen, the estimate was closer than the official price only ${Math.round(early!.beatFrozenPct)}% of the time; in the last 12 hours it was closer ${lateCloser}% of the time. Every reopen still landed inside the safe range.`;
+  const early = Math.round(h["24-48h"]!.beatFrozenPct);
+  // Band misses across all ten stocks, split by side: a reopen below the safe value is the one that hurts a lender.
+  let above = 0, below = 0;
+  for (const [s, pts] of Object.entries(c.series)) {
+    const r = c.reopen[s];
+    if (r === undefined) continue;
+    for (const [, , lo, hi] of pts) { if (r < lo) below++; else if (r > hi) above++; }
+  }
+  const band = above + below === 0 ? "Every reopen still landed inside the safe range."
+    : below === 0 ? `${above === 1 ? "One estimate" : `${above} estimates`} missed with the reopen above the range, so the safe value still never sat above where a stock reopened.`
+    : `${below} ${below === 1 ? "estimate" : "estimates"} had the safe value above where the stock reopened.`;
+  const head = early < 50 ? `A mixed result. More than a day before the reopen, the estimate was closer than the official price only ${early}% of the time`
+    : `More than a day before the reopen, the estimate was closer than the official price ${early}% of the time`;
+  return `${head}; in the last 12 hours it was closer ${lateCloser}% of the time. ${band}`;
 }
 
 export function Replay() {
