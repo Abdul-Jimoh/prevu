@@ -201,8 +201,10 @@ export default function Proof() {
           <pre><code>{`git clone ${REPO} && cd prevu && pnpm install
 pnpm backtest                                   # P.01, writes estimator/results/backtest.json
 pnpm --filter @prevu/estimator exec tsx src/analysis/lender.ts          # P.02
+node scripts/capture-feed-rounds.mjs            # P.03 needs the official rounds after each reopen
 pnpm --filter @prevu/estimator exec tsx src/analysis/live-closure.ts \\
-  2026-11-26T12:00Z thanksgiving-2026          # P.03, read from Base Sepolia`}</code></pre>
+  2026-12-06T12:00Z weekend-2026-12-05         # P.03, estimates read from Base Sepolia`}</code></pre>
+          <p className="note">Run the backtest before fetching newer rounds: with them it also picks up the closures after its data cut-off. The README lists every command.</p>
           <p className="note">Generated {day(unix(BACKTEST.generatedAt))}; data through {day(unix(BACKTEST.dataThrough))}.</p>
         </div>
       </section>

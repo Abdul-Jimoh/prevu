@@ -182,6 +182,17 @@ pnpm backtest                                       # several minutes
 pnpm --filter @prevu/estimator exec tsx src/analysis/lender.ts
 ```
 
+The live scores need official rounds from after the snapshot (each closure is scored against the first round after
+its reopen). Those are public on Base mainnet, so fetch them, then score; run the backtest first, because with the
+newer rounds it would also pick up the closures after Nov 29:
+
+```sh
+node scripts/capture-feed-rounds.mjs                # adds the rounds after Nov 30 (Base mainnet RPC, no key)
+pnpm --filter @prevu/estimator exec tsx src/analysis/live-closure.ts 2026-11-26T12:00Z thanksgiving-2026
+pnpm --filter @prevu/estimator exec tsx src/analysis/live-closure.ts 2026-11-29T12:00Z weekend-2026-11-28
+pnpm --filter @prevu/estimator exec tsx src/analysis/live-closure.ts 2026-12-06T12:00Z weekend-2026-12-05
+```
+
 The repository map is in [AGENTS.md](AGENTS.md).
 
 ## Scope
