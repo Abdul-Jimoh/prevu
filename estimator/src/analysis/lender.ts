@@ -73,7 +73,7 @@ export function lenderAnalysis(cases: Case[]) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const bt = JSON.parse(readFileSync(join(ROOT, "estimator/results/backtest.json"), "utf8")) as { dataThrough: string; results: Case[] };
   const out = {
-    note: "Each policy's collateral value against the first official round after the reopen, over the backtest's closures. The haircut is set walk-forward from earlier closures only (95th percentile of the close's excess over the reopen; 'strict' uses the 99th, which gives about as much credit as Prevu); Prevu's lower band is walk-forward too. Cases before 20 earlier observations are skipped for all three.",
+    note: "Each policy's collateral value against the first official round after the reopen, over the backtest's closures. The haircut is set walk-forward from earlier closures only (95th percentile of the close's excess over the reopen; 'strict' uses the 99th, which gives about as much credit as Prevu); Prevu's lower band is walk-forward too. Cases before 20 earlier observations are skipped for all four.",
     dataThrough: bt.dataThrough,
     byHoursBeforeReopen: lenderAnalysis(bt.results),
   };

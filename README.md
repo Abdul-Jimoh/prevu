@@ -106,7 +106,10 @@ hours its worst miss is larger (3.95% against 2.83%). Its edge is the
 run-up to the reopen, when it over-values less often and still gives more credit, and the moment it has no fresh
 estimate, when the feed reverts instead of guessing.
 
-**Live on Base Sepolia,** with the model's code fixed before each closure began. The rule that keeps the safe value at
+**Live on Base Sepolia.** The estimating code didn't change during any closure: the changes made mid-closure (Nov 28
+and Dec 5) only changed how the publisher caches trade data and the trained model, and leave every estimate the same
+(the saved model state is tested to estimate identically; the new trade loader was checked against the old one stock by
+stock). The rule that keeps the safe value at
 or below the lowest live price was added on Nov 30, after the first two and before the third. Every estimate was posted
 on-chain as it was made, then scored after the reopen.
 
@@ -119,10 +122,11 @@ on-chain as it was made, then scored after the reopen.
 The Nov 27 weekend was a mixed result: more than a day before the reopen the estimate was closer than the frozen price
 only 25% of the time, and in the last 12 hours 88% of the time. The Dec 4 weekend was better: closer 56% of the time more
 than a day out and 98% in the last 12 hours. Its two misses were both Strategy (MSTR) on the Saturday, with the reopen
-above the band, and MSTR was the one stock where the frozen price did better (a 1.3% typical error against Prevu's
-2.8%). The safe value stayed below every reopen in all three closures. Only estimates on-chain before the reopen are
+above the band. MSTR and MSFT were the two stocks where the frozen price did better: MSTR clearly (a 1.3% typical
+error against Prevu's 2.8%), MSFT narrowly (0.40% against 0.48%). The safe value stayed below every reopen in all three closures. Only estimates on-chain before the reopen are
 scored (10 estimates posted after the reopen are left out in each weekend). The Dec 4 weekend has fewer estimates
-because the publisher fell to one run an hour for about 12 hours on the Saturday, until a memory fix went in, and three
+because the publisher ran every 80–90 minutes instead of every 30 for about 12 hours on the Saturday (with one gap of
+2.5 hours), until a memory fix went in, and three
 runs on the Sunday refused to publish because a data capture had failed and the data was stale. Over
 Thanksgiving the publisher's first estimate came 6 h 50 min after the close, so that closure has no estimates for its
 first hours.

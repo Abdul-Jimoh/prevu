@@ -144,11 +144,11 @@ export default function Proof() {
           <span className="tag live">P.03 Live</span>
           <h2>Run live on Base Sepolia</h2>
           <p className="lede">
-            Out of sample: the model's code was fixed before each closure began. Every estimate was posted on-chain as it was made, then scored after
+            Out of sample: the estimating code didn&apos;t change during any closure. The changes made mid-closure (Nov 28 and Dec 5) only changed how the publisher caches trade data and the trained model, and leave every estimate the same (the saved model state is tested to estimate identically; the new trade loader was checked against the old one stock by stock). Every estimate was posted on-chain as it was made, then scored after
             the reopen. The rule that keeps the safe value at or below the lowest live price (see the method below) was added on Nov 30, after the first two
             closures and before the third. Only estimates on-chain before the reopen are scored. Over Thanksgiving the first estimate came 6 h 50 min after
-            the close, so that closure has none for its first hours. Over the weekend of Dec 4 the publisher ran once an hour instead of twice for about 12
-            hours on the Saturday, until a memory fix went in, and skipped three runs on the Sunday because a data capture had failed and the data was stale.
+            the close, so that closure has none for its first hours. Over the weekend of Dec 4 the publisher ran every 80–90 minutes instead of every 30 for about 12
+            hours on the Saturday (with one gap of 2.5 hours), until a memory fix went in, and skipped three runs on the Sunday because a data capture had failed and the data was stale.
           </p>
           {LIVE.map((c) => (
             <div key={c.label} style={{ marginTop: 26 }}>
@@ -184,8 +184,8 @@ export default function Proof() {
           <h2>What this doesn&apos;t prove yet</h2>
           <div className="rows" style={{ marginTop: 18 }}>
             <div><span>Small samples</span><span>The tokens launched in August 2026, so the backtest has {BACKTEST.closures} closures. The live record so far is {LIVE.length === 1 ? "one quiet holiday" : `${LIVE.length} closures`}. A band that held through a few calm closures shows it held, not that it is right-sized.</span></div>
-            <div><span>Wide bands</span><span>Bands run around 5–6% wide in the backtest, and wider for some stocks. NVDA&apos;s live band was 14% wide, and its estimate was closer than the frozen price only a fifth of the time over Thanksgiving.</span></div>
-            <div><span>Early in a weekend</span><span>Over the weekend of Nov 27, more than a day before the reopen, the estimate was closer than the frozen price only a quarter of the time; over the weekend of Dec 4, a little over half the time. Its safe value still stayed below every reopen, so lenders were covered, but that far out the estimate itself adds little. Over the weekend of Dec 4, Strategy (MSTR) was the one stock where the frozen price did better: a 1.3% typical error against Prevu&apos;s 2.8%.</span></div>
+            <div><span>Wide bands</span><span>Bands run around 5–6% wide over the whole backtest (2–4% once fitted on past closures, from Sep 11), and wider for some stocks. NVDA&apos;s live band was 14% wide, and its estimate was closer than the frozen price only a fifth of the time over Thanksgiving.</span></div>
+            <div><span>Early in a weekend</span><span>Over the weekend of Nov 27, more than a day before the reopen, the estimate was closer than the frozen price only a quarter of the time; over the weekend of Dec 4, a little over half the time. Its safe value still stayed below every reopen, so lenders were covered, but that far out the estimate itself adds little. Over the weekend of Dec 4, the frozen price did better on two stocks: Strategy (MSTR) clearly, a 1.3% typical error against Prevu&apos;s 2.8%, and Microsoft (MSFT) narrowly, 0.40% against 0.48%.</span></div>
             <div><span>Big weekends</span><span>The largest move in the backtest was Strategy (MSTR) falling 5.4% over the weekend of Nov 13. For the first day, before the weekend markets moved, Prevu&apos;s safe value sat up to 4% above where it reopened; from a day out it was below. No closure has had a market-wide shock yet. The design targets that case; the record doesn&apos;t show it.</span></div>
             <div><span>Thin weekend pools</span><span>A trader could push a small Base pool&apos;s price around on a weekend. Pools are vetted against the official price while the market is open, and the perpetual market counts alongside them, but a pushed-up price would raise the estimate and the safe value, which is the direction that hurts a lender. Nothing on-chain checks for it beyond the band&apos;s width limit.</span></div>
             <div><span>Publisher</span><span>One testnet key publishes, and the same key owns the oracle (it sets the calendar and the publisher). A production version needs separate owner and publisher keys, several independent publishers and a signed data trail.</span></div>
@@ -199,6 +199,9 @@ export default function Proof() {
           <span className="tag">P.06 Reproduce</span>
           <h2>Run every number yourself</h2>
           <pre><code>{`git clone ${REPO} && cd prevu && pnpm install
+# download the data release (see the README), then:
+tar -xJf prevu-data-raw-2026-11-30.tar.xz -C data
+node scripts/data-manifest.mjs --check
 pnpm backtest                                   # P.01, writes estimator/results/backtest.json
 pnpm --filter @prevu/estimator exec tsx src/analysis/lender.ts          # P.02
 node scripts/capture-feed-rounds.mjs            # P.03 needs the official rounds after each reopen

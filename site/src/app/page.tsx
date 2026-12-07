@@ -95,7 +95,7 @@ export default function Home() {
             <div style={{ alignSelf: "end" }}>
               <p className="lede">
                 Since Thanksgiving, Prevu has published its estimates on Base every 30 minutes while the market was closed (Thanksgiving
-                itself started late), then been scored against where each stock reopened. Nothing could be tuned after the fact, so this is the fairest test there is.
+                itself started late, and one Saturday ran slower: the Proof page lists every gap), then been scored against where each stock reopened. Nothing could be tuned after the fact, so this is the fairest test there is.
               </p>
               <p className="lede">
                 Here is Sandisk (SNDK), the memory-chip maker, in each of the {LIVE.length} closures so far. Drag across the chart to move
