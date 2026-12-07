@@ -78,7 +78,8 @@ export function ClosureChart({ symbol, points, frozen, close, reopenAt, reopen, 
   const inBand = reopen !== undefined && reopen >= points.at(-1)![2] && reopen <= points.at(-1)![3];
 
   const onMove = (ev: React.PointerEvent<SVGSVGElement>) => {
-    const r = ev.currentTarget.getBoundingClientRect(), px = ev.clientX - r.left;
+    // in viewBox units, so it stays right when the page is zoomed and the drawn width differs from w
+    const r = ev.currentTarget.getBoundingClientRect(), px = ((ev.clientX - r.left) * w) / r.width;
     let best = 0;
     for (let k = 0; k < points.length; k++) if (Math.abs(x(points[k]![0]) - px) < Math.abs(x(points[best]![0]) - px)) best = k;
     setI(best);
