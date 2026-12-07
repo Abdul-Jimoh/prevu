@@ -15,7 +15,7 @@ Live site: **[prevu.site](https://www.prevu.site/)**
    closures. Drag across the chart: the sentence underneath says what a lender on each price would have counted.
 2. **Live**: all ten stocks read straight from Base Sepolia in your browser: official feed, Prevu's estimate, safe
    range and what lenders read. While the US market is closed the two columns split.
-3. **Proof**: the backtest over every closure since the tokens launched, the lender comparison, both live closures
+3. **Proof**: the backtest over every closure since the tokens launched, the lender comparison, all three live closures
    scored stock by stock, the method, and what isn't proven yet.
 4. **Developers**: the one-address integration, what the feed returns and when it refuses, and every contract address
    to check on Basescan.
@@ -106,24 +106,30 @@ hours its worst miss is larger (3.95% against 2.83%). Its edge is the
 run-up to the reopen, when it over-values less often and still gives more credit, and the moment it has no fresh
 estimate, when the feed reverts instead of guessing.
 
-**Live on Base Sepolia,** with the model's code fixed before either closure began (the rule that keeps the safe value
-at or below the lowest live price was added on Nov 30, after both). Every estimate was posted on-chain as it was made,
-then scored after the reopen.
+**Live on Base Sepolia,** with the model's code fixed before each closure began. The rule that keeps the safe value at
+or below the lowest live price was added on Nov 30, after the first two and before the third. Every estimate was posted
+on-chain as it was made, then scored after the reopen.
 
 | Closure | Estimates | Reopen inside band | Closer than frozen | Typical error, Prevu vs frozen |
 |---|---|---|---|---|
 | Thanksgiving 2026 (Nov 25 – 26) | 338 | 100% | 81% | 0.15% vs 0.42% |
 | Weekend of Nov 27 – 29 | 924 | 100% | 47% | 1.01% vs 1.04% |
+| Weekend of Dec 4 – 6 | 760 | 99.7% | 70% | 0.56% vs 0.99% |
 
-The weekend was a mixed result: more than a day before the reopen the estimate was closer than the frozen price only
-25% of the time, and in the last 12 hours 88% of the time. The safe value stayed below every reopen in both closures.
-Only estimates on-chain before the reopen are scored (10 weekend estimates posted after it are left out). Over
+The Nov 27 weekend was a mixed result: more than a day before the reopen the estimate was closer than the frozen price
+only 25% of the time, and in the last 12 hours 88% of the time. The Dec 4 weekend was better: closer 56% of the time more
+than a day out and 98% in the last 12 hours. Its two misses were both Strategy (MSTR) on the Saturday, with the reopen
+above the band, and MSTR was the one stock where the frozen price did better (a 1.3% typical error against Prevu's
+2.8%). The safe value stayed below every reopen in all three closures. Only estimates on-chain before the reopen are
+scored (10 estimates posted after the reopen are left out in each weekend). The Dec 4 weekend has fewer estimates
+because the publisher fell to one run an hour for about 12 hours on the Saturday, until a memory fix went in, and three
+runs on the Sunday refused to publish because a data capture had failed and the data was stale. Over
 Thanksgiving the publisher's first estimate came 6 h 50 min after the close, so that closure has no estimates for its
 first hours.
 
 ## What isn't proven yet
 
-- **Small samples.** 18 backtest closures and 2 live ones. A 100% hit rate over two closures says the band held, not
+- **Small samples.** 18 backtest closures and 3 live ones. A band that held over three closures says it held, not
   that it is right-sized.
 - **No market-wide shock yet.** The largest move in the backtest was Strategy (MSTR) falling 5.4% over the weekend of
   Nov 13. For the first day, before the weekend markets moved, Prevu's safe value sat up to 4% above the reopen; from a
