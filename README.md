@@ -106,12 +106,12 @@ hours its worst miss is larger (3.95% against 2.83%). Its edge is the
 run-up to the reopen, when it over-values less often and still gives more credit, and the moment it has no fresh
 estimate, when the feed reverts instead of guessing.
 
-**Live on Base Sepolia.** The estimating code didn't change during any closure: the changes made mid-closure (Nov 28
-and Dec 5) only changed how the publisher caches trade data and the trained model, and leave every estimate the same
-(the saved model state is tested to estimate identically; the new trade loader was checked against the old one stock by
-stock). The rule that keeps the safe value at
+**Live on Base Sepolia.** The estimating code didn't change during any closure: the changes made mid-closure (Nov 28,
+Nov 29 and Dec 5) only changed how the publisher caches trade data and the trained model, and retried a dropped post,
+none of which changes an estimate (a test checks that the saved model state estimates identically). The rule that keeps the safe value at
 or below the lowest live price was added on Nov 30, after the first two and before the third. Every estimate was posted
-on-chain as it was made, then scored after the reopen.
+on-chain soon after it was made (within about 20 minutes, except on the slow Saturday of Dec 4, when posts lagged
+by about 80), then scored after the reopen.
 
 | Closure | Estimates | Reopen inside band | Closer than frozen | Typical error, Prevu vs frozen |
 |---|---|---|---|---|

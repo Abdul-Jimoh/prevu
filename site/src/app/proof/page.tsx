@@ -144,7 +144,7 @@ export default function Proof() {
           <span className="tag live">P.03 Live</span>
           <h2>Run live on Base Sepolia</h2>
           <p className="lede">
-            Out of sample: the estimating code didn&apos;t change during any closure. The changes made mid-closure (Nov 28 and Dec 5) only changed how the publisher caches trade data and the trained model, and leave every estimate the same (the saved model state is tested to estimate identically; the new trade loader was checked against the old one stock by stock). Every estimate was posted on-chain as it was made, then scored after
+            Out of sample: the estimating code didn&apos;t change during any closure. The changes made mid-closure (Nov 28, Nov 29 and Dec 5) only changed how the publisher caches trade data and the trained model, and retried a dropped post, none of which changes an estimate (a test checks that the saved model state estimates identically). Every estimate was posted on-chain soon after it was made (within about 20 minutes, except on the slow Saturday of Dec 4, when posts lagged by about 80), then scored after
             the reopen. The rule that keeps the safe value at or below the lowest live price (see the method below) was added on Nov 30, after the first two
             closures and before the third. Only estimates on-chain before the reopen are scored. Over Thanksgiving the first estimate came 6 h 50 min after
             the close, so that closure has none for its first hours. Over the weekend of Dec 4 the publisher ran every 80–90 minutes instead of every 30 for about 12
