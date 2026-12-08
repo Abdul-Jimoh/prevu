@@ -72,6 +72,7 @@ export default function Live() {
             <div><span>Official feed</span><span>Base mainnet&apos;s Chainlink rounds, copied onto Base Sepolia with their original values and times. Base Sepolia has no stock feeds of its own.</span></div>
             <div><span>Tokens and vaults</span><span>Test stand-ins on Base Sepolia, labelled as such. Nothing here holds value.</span></div>
             <div><span>Publisher</span><span>One server that estimates and posts every 30 minutes. If it stops, the feed halts rather than serving a stale price.</span></div>
+            <div><span>Long closures</span><span>Prevu only estimates within 48 hours of the reopen, the furthest out it was trained. Christmas closes the market from Thursday Dec 24 to Sunday Dec 27 (8 pm New York time), so the feed halts until 8 pm on Christmas Day, then runs as usual.</span></div>
           </div>
         </div>
       </section>
