@@ -55,6 +55,13 @@ lending app that accepts the tokens as collateral has three poor choices today:
 
 ## Results
 
+- **Backtest, 18 closures × 10 stocks:** a day before the reopen, the frozen official price over-valued collateral 30%
+  of the time; Prevu's safe value 4.7%, about as often as a strict fixed discount, while lending slightly more. 12 hours
+  out 1.9%, 1 hour out 0%.
+- **Live, 3 closures on Base Sepolia:** the safe value never sat above where a stock reopened. Over the weekend of
+  Dec 4 the estimate was closer to the reopen than the frozen price 70% of the time (0.56% typical error against 0.99%).
+- **Limits:** small samples, no market-wide shock yet, one testnet key ([below](#what-isnt-proven-yet)).
+
 All numbers come from this repository's own runs over recorded data (`estimator/results/`).
 
 **Backtest:** 18 closures (weekends and holidays, Aug 7 to Nov 29, 2026) × 10 stocks. Each estimate uses only
@@ -144,8 +151,18 @@ first hours.
   target, and up to 5.8% fell below the safe value against about 5% intended.
 - **Thin weekend pools.** A trader could push a small Base pool's price around on a weekend. Pools are vetted against
   the official price while the market is open, and the perpetual market counts alongside them, but a pushed-up price
-  would raise the estimate and the safe value, the direction that hurts a lender. Nothing on-chain checks for it
-  beyond the band's width limit.
+  would raise the estimate and the safe value, the direction that hurts a lender. Pushing down works too: so a real
+  one-source crash isn't missed, the safe value never sits above the lowest weekend market, and on a quiet weekend one
+  pool often carries most of the volume, so selling into it pulls the safe value down and can trigger liquidations.
+  Don't liquidate on a single low estimate (see the Developers page). Nothing on-chain checks for either beyond the
+  band's width limit.
+- **Crashes.** The oracle takes bands up to 50% wide. In a simulated 40% fall seen by both the Base pools and the
+  perpetual market, the model's band came out 89% wide. Since Dec 8 the publisher trims the top of such a band to fit
+  and posts the safe value unchanged, rather than refusing and leaving the pre-crash estimate readable for up to 3
+  hours; only a safe value more than 50% under the estimate is refused. No live estimate has come near the limit (the
+  widest was 18%).
+- **Long closures.** Prevu estimates only within 48 hours of the reopen, so over Christmas (closed Dec 24 to Dec 27,
+  8 pm New York time) the feed halts until 8 pm on Christmas Day.
 - **One key.** A testnet key posts every estimate and also owns the oracle (it sets the calendar and the publisher).
   Production needs separate owner and publisher keys, several independent publishers and a signed data trail.
 - **Testnet tokens.** The vault's tokens are test stand-ins; the official feeds on Sepolia replay Base mainnet's
