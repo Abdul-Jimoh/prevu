@@ -15,8 +15,10 @@ export const NYSE_HOLIDAYS = new Set([
 export const CALENDAR_END = "2027-12-31";
 
 /**
- * NYSE early closes (13:00 ET). How the 24/5 feeds behave after an early close is not observed yet
- * (the first one in the data is 2026-11-27); windows here still start at 20:00 ET.
+ * NYSE early closes (13:00 ET). Observed on 2026-11-27: the feeds kept updating after 13:00 ET (the last round,
+ * across all ten stocks, at 15:02 ET), then had no round until Sun 20:00 ET. On normal Fridays rounds run to about
+ * 19:59 ET. So windows still start at 20:00 ET: the oracle never calls the market closed while the feeds update,
+ * and between the last round and 20:00 ET lenders read the official price, as in any quiet hour.
  */
 export const NYSE_EARLY_CLOSES = new Set(["2026-11-27", "2026-12-24", "2027-11-26"]);
 
