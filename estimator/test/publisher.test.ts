@@ -101,3 +101,64 @@ describe("publisher guards", () => {
     expect(calls).toBe(2);
   });
 });
+
+describe("band fitting", () => {
+  it("passes a band within the limit through untouched", async () => {
+    const { fitBand } = await import("../src/publisher/live.js");
+    const e = { fair: 100, lower: 80, upper: 120 };
+    expect(fitBand(e)).toEqual({ estimate: e });
+  });
+
+  it("trims only the top of a band that is too wide, keeping the safe and fair values", async () => {
+    const { fitBand, bandTooWide } = await import("../src/publisher/live.js");
+    const e = { fair: 71.14, lower: 46.17, upper: 109.5 };
+    const r = fitBand(e)!;
+    expect(r.trimmedFrom).toBe(109.5);
+    expect(r.estimate.lower).toBe(46.17);
+    expect(r.estimate.fair).toBe(71.14);
+    expect(bandTooWide(r.estimate)).toBe(false);
+    const u = toFeedUnits(r.estimate);
+    expect(u.upper >= u.fair).toBe(true);
+    // As wide as the oracle allows, to the last integer: the top is cut no more than it has to be.
+    expect((u.upper + 1n - u.lower) * 10_000n > u.fair * 5_000n).toBe(true);
+  });
+
+  it("refuses when the safe value alone is more than 50% under the fair value", async () => {
+    const { fitBand } = await import("../src/publisher/live.js");
+    expect(fitBand({ fair: 100, lower: 49.9, upper: 101 })).toBeUndefined();
+    expect(fitBand({ fair: 100, lower: 50, upper: 101 })!.estimate.upper).toBeCloseTo(100, 6);
+  });
+
+  it("still publishes a fresh safe value when a 40% crash shows on both the DEX and the perp", async () => {
+    const { Snapshot } = await import("../src/backtest/snapshot.js");
+    const { SYMBOLS } = await import("../src/data/paths.js");
+    const { Series } = await import("../src/data/series.js");
+    const { createPrevu } = await import("../src/model/prevu.js");
+    const { fitBand, bandTooWide } = await import("../src/publisher/live.js");
+    const H = 3600, CLOSE = utc("2026-11-14T01:00:00Z"), REOPEN = utc("2026-11-16T01:00:00Z");
+    const feed: { t: number; price: number; round: number }[] = [];
+    for (let t = CLOSE - 6 * 86400; t < CLOSE; t += H) feed.push({ t, price: 100, round: feed.length + 1 });
+    const trades: { t: number; price: number; pool: string }[] = [];
+    for (let t = CLOSE - 5 * 86400 + 600; t < CLOSE; t += 600) trades.push({ t, price: 100, pool: "good" });
+    for (let k = 0; k < 30; k++) trades.push({ t: CLOSE + 20 * H + k * 60, price: 60, pool: "good" });
+    const perp: { t: number; close: number }[] = [];
+    for (let t = CLOSE - 7 * 86400; t < CLOSE; t += H) perp.push({ t, close: 100 });
+    perp.push({ t: CLOSE + 20 * H, close: 60 });
+    const empty = new Series<never>([]);
+    const only = <T,>(s: T) => Object.fromEntries(SYMBOLS.map((x) => [x, x === "NVDA" ? s : empty]));
+    const src = {
+      feeds: only(new Series(feed)),
+      dex: only(new Series(trades.map((x, i) => ({ ...x, block: i, i: 0, quote: "USD" as const, stock: 1 })))),
+      perps: only(new Series(perp.map((c) => ({ ...c, open: c.close, high: c.close, low: c.close, volume: 1, interval: "1h" })))),
+      usd: { usdPrice: (t: { price: number }) => t.price }, btc: empty,
+    } as unknown as Sources;
+    const e = createPrevu().estimate({
+      symbol: "NVDA", window: { close: CLOSE, reopen: REOPEN, kind: "weekend", days: [] },
+      lastClose: { t: CLOSE - H, price: 100, round: 1 }, data: new Snapshot(src, CLOSE + 21 * H),
+    })!;
+    expect(bandTooWide(e)).toBe(true); // the model's own band is wider than the oracle takes
+    const r = fitBand(e)!;
+    expect(r.estimate.lower).toBe(e.lower);
+    expect(r.estimate.lower).toBeLessThanOrEqual(60); // the safe value is at or under the crash price
+  });
+});

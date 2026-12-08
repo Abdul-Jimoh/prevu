@@ -35,6 +35,22 @@ export function bandTooWide(e: Estimate): boolean {
   return (u.upper - u.lower) * 10_000n > u.fair * BigInt(MAX_BAND_BPS);
 }
 
+/**
+ * Fits the band inside MAX_BAND_BPS by trimming its top, which no lender reads, so a crash wide enough to stretch
+ * the band still gets a fresh safe value instead of leaving the pre-crash one readable until it goes stale. The
+ * safe value (lower) and the fair value are never moved. Returns undefined when even upper = fair would be too
+ * wide, i.e. the safe value sits more than 50% under the fair value; that estimate is refused.
+ */
+export function fitBand(e: Estimate): { estimate: Estimate; trimmedFrom?: number } | undefined {
+  if (!bandTooWide(e)) return { estimate: e };
+  const u = toFeedUnits(e);
+  const maxUpper = u.lower + (u.fair * BigInt(MAX_BAND_BPS)) / 10_000n;
+  if (maxUpper < u.fair) return undefined;
+  // Just under the integer, so toFeedUnits' rounding up lands on it, never above; never below the fair value.
+  const fitted = { ...e, upper: Math.max(e.fair, (Number(maxUpper) - 0.5) / 1e8) };
+  return bandTooWide(fitted) ? undefined : { estimate: fitted, trimmedFrom: e.upper };
+}
+
 /** Sources captured less recently than `at` minus MAX_DATA_LAG. */
 export function staleSources(horizon: Record<string, number>, at: number): [string, number][] {
   return Object.entries(horizon).filter(([, t]) => t < at - MAX_DATA_LAG);
@@ -52,6 +68,8 @@ export type LiveEstimate = {
   signals: string[];
   /** Set when the estimate falls outside the trained horizons; the publisher refuses these unless forced. */
   flag?: "early";
+  /** The model's own upper band, when it was trimmed to fit the oracle's width limit (see fitBand). */
+  modelUpper?: number;
 };
 
 export type Refusal = { symbol: Symbol; reason: string };
@@ -110,10 +128,12 @@ export function liveEstimates(src: Sources, t: number, opts: { allowEarly?: bool
     const ctx = { symbol, window, lastClose: last, data };
     const e = prevu.estimate(ctx);
     if (!e || !(e.lower > 0 && e.lower <= e.fair && e.fair <= e.upper)) { refused.push({ symbol, reason: "no valid estimate" }); continue; }
-    if (bandTooWide(e)) { refused.push({ symbol, reason: `band ${(((e.upper - e.lower) / e.fair) * 1e4).toFixed(0)} bps is wider than the oracle accepts` }); continue; }
+    const fit = fitBand(e);
+    if (!fit) { refused.push({ symbol, reason: `safe value ${(((e.fair - e.lower) / e.fair) * 1e4).toFixed(0)} bps under the fair value is wider than the oracle accepts` }); continue; }
     const signals = Object.keys(prevu.features(ctx).x).filter((k) => k !== "close");
     estimates.push({
-      symbol, asOf: t, window, hoursBeforeReopen, lastClose: last.price, estimate: e, signals,
+      symbol, asOf: t, window, hoursBeforeReopen, lastClose: last.price, estimate: fit.estimate, signals,
+      ...(fit.trimmedFrom !== undefined ? { modelUpper: fit.trimmedFrom } : {}),
       ...(hoursBeforeReopen > MAX_HOURS_BEFORE_REOPEN ? { flag: "early" as const } : {}),
     });
   }

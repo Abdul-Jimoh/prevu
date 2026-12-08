@@ -58,7 +58,7 @@ function estimate() {
   const r = liveEstimates(new Sources(), at, { allowEarly: values["allow-early"] });
   for (const e of r.estimates) {
     const { fair, lower, upper } = e.estimate;
-    console.log(`${e.symbol.padEnd(5)} close ${e.lastClose.toFixed(2).padStart(8)}  fair ${fair.toFixed(2).padStart(8)}  band [${lower.toFixed(2)}, ${upper.toFixed(2)}]  ${e.hoursBeforeReopen.toFixed(1)} h before reopen  signals: ${e.signals.join("+") || "close only"}${e.flag ? `  FLAG ${e.flag}` : ""}`);
+    console.log(`${e.symbol.padEnd(5)} close ${e.lastClose.toFixed(2).padStart(8)}  fair ${fair.toFixed(2).padStart(8)}  band [${lower.toFixed(2)}, ${upper.toFixed(2)}]  ${e.hoursBeforeReopen.toFixed(1)} h before reopen  signals: ${e.signals.join("+") || "close only"}${e.flag ? `  FLAG ${e.flag}` : ""}${e.modelUpper !== undefined ? `  top trimmed from ${e.modelUpper.toFixed(2)} to fit the oracle` : ""}`);
   }
   for (const x of r.refused) console.log(`${x.symbol.padEnd(5)} refused: ${x.reason}`);
   // The dashboard reads this file.
