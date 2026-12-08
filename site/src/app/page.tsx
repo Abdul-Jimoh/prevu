@@ -43,6 +43,7 @@ export default function Home() {
               <div className="row-btns">
                 <Link className="btn" href="/live/">See today&apos;s estimates</Link>
                 <Link className="btn ghost" href="/developers/">Integrate the feed</Link>
+                <a className="btn ghost" href="https://youtu.be/AQg54P3sXTk" target="_blank" rel="noopener noreferrer">Watch the demo (2:30)</a>
               </div>
             </div>
             <MarketReadout />
