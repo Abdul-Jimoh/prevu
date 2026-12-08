@@ -1,14 +1,15 @@
 // Weekend signals, each expressed as a log return relative to the last official close.
 // Every signal reads only the Snapshot, so it sees nothing after the estimate time.
 import type { Snapshot } from "../backtest/snapshot.js";
-import { closedLookup } from "../data/calendar.js";
+import { CALENDAR_END, closedLookup } from "../data/calendar.js";
 import type { Symbol } from "../data/paths.js";
 import type { Candle } from "../data/hl.js";
 
 const DAY = 86400;
 /** How far back, before the close, a pool's or perp's open-market agreement with the feed is measured. */
 const VET_DAYS = 7;
-const isClosed = closedLookup(Date.UTC(2026, 6, 1) / 1000, Date.UTC(2026, 11, 20) / 1000); // calendar.ts covers 2026
+// Every closure from the first data to the end of calendar.ts (closedLookup reaches a week past `to`, so stop short).
+export const isClosed = closedLookup(Date.UTC(2026, 6, 1) / 1000, Date.parse(`${CALENDAR_END}T00:00:00Z`) / 1000 - 8 * DAY);
 
 export const median = (xs: number[]) => {
   if (!xs.length) return NaN;

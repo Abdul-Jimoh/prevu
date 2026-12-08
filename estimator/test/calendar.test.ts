@@ -48,3 +48,16 @@ describe("closed windows", () => {
     expect(lookup(utc("2026-11-23T01:00:00Z"))).toBeUndefined(); // the reopen instant itself is open
   });
 });
+
+describe("the model's closed-market lookup", () => {
+  it("agrees with windowAt every hour from Dec 2026 to the end of 2027, so pool vetting and volatility skip every closure", async () => {
+    const { isClosed } = await import("../src/model/signals.js");
+    const { windowAt } = await import("../src/data/calendar.js");
+    let closed = 0;
+    for (let t = utc("2026-12-01T00:00:00Z"); t < utc("2027-12-20T00:00:00Z"); t += 3600) {
+      expect(isClosed(t)?.reopen, new Date(t * 1000).toISOString()).toBe(windowAt(t)?.reopen);
+      if (isClosed(t)) closed++;
+    }
+    expect(closed).toBeGreaterThan(2500); // weekends and holidays are about 30% of the hours
+  });
+});
