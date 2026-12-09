@@ -212,6 +212,11 @@ pre {
 .toggle { display: inline-flex; padding: 4px; border-radius: 999px; border: 1px solid var(--rule); gap: 4px; margin-bottom: 18px; flex-wrap: wrap; }
 .toggle button { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 0; background: transparent; color: var(--mute); font: 500 15px var(--font-sans), sans-serif; cursor: pointer; }
 .toggle button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+/* Narrow screens: one row of equal segments that wrap their own text, never a wrapped pill */
+@media (max-width: 640px) {
+  .toggle { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; border-radius: 16px; }
+  .toggle button { min-height: 48px; padding: 6px 8px; border-radius: 12px; font-size: 14px; line-height: 1.2; text-wrap: balance; }
+}
 .days { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .days .d { background: var(--card); border: 1px solid var(--rule); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
 .days .d .when { font: 500 12px var(--font-mono), monospace; color: var(--mute); text-transform: uppercase; letter-spacing: .06em; }
